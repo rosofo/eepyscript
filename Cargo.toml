@@ -1,0 +1,11 @@
+[package]
+name = "eepy-script"
+version = "0.1.0"
+edition = "2024"
+
+
+[workspace]
+members = ["parser"]
+
+[dependencies]
+parser = { version = "0.1.0", path = "parser" }

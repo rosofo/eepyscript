@@ -1,0 +1,47 @@
+// imports
+
+// if import string lead by [ "/", "./", "../" ] then normal file resolution applies, no vfs
+use mycoollib from "/mcl";
+// otherwise use vfs
+use std from "std"
+
+// the game creates a vfs of files written in the library mode at user/.*.zzz;
+
+fn xyz(position: Vec2) -> Vec2 {
+    position with { y: position.y + 3 }
+}
+
+// closure syntax
+
+let xyz = fn(position: Vec2) -> Vec2 {
+    position with { y: position.y + 3 }
+}
+
+// and therefore
+
+type Gun = distinct {...}
+
+
+// maybe a quick write syntax huehue
+// let xyz = (p:Vec2, r: Rot): Vec2 => p with { y: p.y * rot.angle };
+// xyz : 
+// xyz = position rotation -> position.x * rotation.angle;
+
+// soupa  keyword DSL version
+
+// spawn Sprite{...} BulletSpawner @ self.position
+
+// let entity = // raycast and get entity
+// spawn Foo Bar @ entity.position # entity
+
+// spawn(entity.position Foo Bar)
+
+// for [Foo Bar] { spawn(it, position) }
+
+fn spawn(l: any...) @ p: Vec2 {
+    for x in l {
+        spawn(x, p)
+    }
+}
+
+spawn(Foo Bar) @ entity.position;
