@@ -5,7 +5,6 @@ edition = "2024"
 
 [dependencies]
 logos = "0.15.1"
-nary_tree = "0.4.4"
-strum = { version = "0.27.2", features = ["derive"] }
+petgraph = "0.8.2"
 thiserror = "2.0.16"
 variantly = "0.4.0"
