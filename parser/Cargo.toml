@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-chumsky = "1.0.0-alpha.8"
 logos = "0.15.1"
 nary_tree = "0.4.4"
 strum = { version = "0.27.2", features = ["derive"] }

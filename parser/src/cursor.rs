@@ -17,36 +17,40 @@ type Result<T> = std::result::Result<T, CursorError>;
 pub trait Cursor {
     type Item;
 
-    fn position(&self) -> usize;
+    fn position(&self) -> Option<usize>;
     fn set_position(&mut self, index: usize) -> Result<()>;
     fn peek_index(&self, index: usize) -> Result<&Self::Item>;
 
     fn go(&mut self, index: usize) -> Result<&Self::Item> {
         self.set_position(index)?;
-        Ok(self.current())
+        Ok(self.current().unwrap())
     }
 
-    fn current(&self) -> &Self::Item {
-        self.peek_index(self.position())
-            .expect("Current position is out of bounds")
+    fn current(&self) -> Option<&Self::Item> {
+        Some(
+            self.peek_index(self.position()?)
+                .expect("Current position is out of bounds"),
+        )
     }
 
     fn next<'a>(&'a mut self) -> Result<&'a Self::Item> {
-        self.go(self.position() + 1)
+        self.go(self.position().map(|p| p + 1).unwrap_or(0))
     }
     fn prev(&mut self) -> Result<&Self::Item> {
         self.go(self
             .position()
+            .ok_or(CursorError::NegativeIndex)?
             .checked_sub(1)
             .ok_or(CursorError::NegativeIndex)?)
     }
 
     fn peek_next(&self) -> Result<&Self::Item> {
-        self.peek_index(self.position() + 1)
+        self.peek_index(self.position().map(|p| p + 1).unwrap_or(0))
     }
     fn peek_prev(&self) -> Result<&Self::Item> {
         self.peek_index(
             self.position()
+                .ok_or(CursorError::NegativeIndex)?
                 .checked_sub(1)
                 .ok_or(CursorError::NegativeIndex)?,
         )
@@ -56,7 +60,7 @@ pub trait Cursor {
 #[derive(Clone, Copy)]
 pub struct SliceCursor<'a, T> {
     data: &'a [T],
-    index: usize,
+    index: Option<usize>,
 }
 
 impl<'a, T> SliceCursor<'a, T> {
@@ -66,7 +70,7 @@ impl<'a, T> SliceCursor<'a, T> {
         }
         Ok(Self {
             data: slice,
-            index: 0,
+            index: None,
         })
     }
 }
@@ -74,12 +78,12 @@ impl<'a, T> SliceCursor<'a, T> {
 impl<'a, T> Cursor for SliceCursor<'a, T> {
     type Item = T;
 
-    fn position(&self) -> usize {
+    fn position(&self) -> Option<usize> {
         self.index
     }
     fn set_position(&mut self, index: usize) -> Result<()> {
         if index < self.data.len() {
-            self.index = index;
+            self.index = Some(index);
             Ok(())
         } else {
             Err(CursorError::OutOfBounds(index))
@@ -95,7 +99,7 @@ impl<'a, T> IntoIterator for SliceCursor<'a, T> {
     type Item = &'a T;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.data[self.index..].iter()
+        self.data[self.index.unwrap_or_default()..].iter()
     }
 }
 
@@ -109,8 +113,8 @@ mod tests {
         let slice = nums.as_slice();
         let mut cursor = SliceCursor::new(slice).unwrap();
 
-        assert_eq!(cursor.current(), &0);
-        assert_eq!(cursor.next(), Ok(&1));
+        assert_eq!(cursor.current(), None);
+        assert_eq!(cursor.next(), Ok(&0));
     }
 
     #[test]
