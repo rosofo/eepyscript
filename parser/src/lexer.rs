@@ -1,9 +1,16 @@
+use chumsky::{
+    input::{Input, Stream, ValueInput},
+    span::SimpleSpan,
+};
+use derive_more::Display;
 use logos::Logos;
 use variantly::Variantly;
 
-#[derive(Debug, Logos, Variantly, PartialEq, Clone)]
+use crate::grammar::EepyInput;
+
+#[derive(Debug, Logos, Variantly, Display, PartialEq, Clone)]
 #[logos(skip r"[ \t\r\n\f]+")]
-pub enum TokenType {
+pub enum TokenType<'a> {
     #[token(",")]
     Comma,
     #[token("@")]
@@ -27,7 +34,7 @@ pub enum TokenType {
     #[token("...")]
     Ellipsis,
     #[regex("[0-9_]+")]
-    LiteralInteger,
+    LiteralInteger(&'a str),
     #[regex("[0-9_]+\\.[0-9_]+")]
     LiteralDecimal,
     #[regex(r#""([^"\\\x00-\x1F]|\\(["\\bnfrt/]|u[a-fA-F0-9]{4}))*""#)]
@@ -94,6 +101,27 @@ pub enum TokenType {
     DistinctKeyword,
     #[token("type")]
     TypeKeyword,
+}
+
+impl<'src> TokenType<'src> {
+    pub fn chumsky_stream(src: &'src str) -> impl EepyInput<'src> {
+        let token_iter = Self::lexer(src)
+            .spanned()
+            // Convert logos errors into tokens. We want parsing to be recoverable and not fail at the lexing stage, so
+            // we have a dedicated `Token::Error` variant that represents a token error that was previously encountered
+            .map(|(tok, span)| match tok {
+                // Turn the `Range<usize>` spans logos gives us into chumsky's `SimpleSpan` via `Into`, because it's easier
+                // to work with
+                Ok(tok) => (tok, span.into()),
+                Err(()) => panic!(),
+            });
+
+        // Turn the token iterator into a stream that chumsky can use for things like backtracking
+        Stream::from_iter(token_iter)
+            // Tell chumsky to split the (Token, SimpleSpan) stream into its parts so that it can handle the spans for us
+            // This involves giving chumsky an 'end of input' span: we just use a zero-width span at the end of the string
+            .map((0..src.len()).into(), |(t, s): (_, _)| (t, s))
+    }
 }
 
 #[cfg(test)]

@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+ariadne = "0.5.1"
+chumsky = { version = "1.0.0-alpha.8", features = ["pratt"] }
+derive_more = { version = "2.0.1", features = ["display"] }
 logos = "0.15.1"
 petgraph = "0.8.2"
 thiserror = "2.0.16"
