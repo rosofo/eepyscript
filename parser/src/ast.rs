@@ -1,8 +1,10 @@
 #[derive(Debug, Clone)]
-pub enum AST {
+pub enum Expr {
     I32(i32),
-    Add(Box<AST>, Box<AST>),
-    Sub(Box<AST>, Box<AST>),
-    Mul(Box<AST>, Box<AST>),
-    Div(Box<AST>, Box<AST>),
+    Ident(String),
+    Add(Box<Expr>, Box<Expr>),
+    Sub(Box<Expr>, Box<Expr>),
+    Mul(Box<Expr>, Box<Expr>),
+    Div(Box<Expr>, Box<Expr>),
+    Call(Box<Expr>, Vec<Expr>),
 }

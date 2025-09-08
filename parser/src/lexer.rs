@@ -22,7 +22,7 @@ pub enum TokenType<'a> {
     #[token(")")]
     RightParens,
     #[regex("[a-zA-Z][a-zA-Z0-9_]*")]
-    Identifier,
+    Identifier(&'a str),
     #[token(".")]
     Dot,
     #[token("{")]
