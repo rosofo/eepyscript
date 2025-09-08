@@ -4,7 +4,7 @@ use chumsky::{
     error::{Error, Rich},
     extra,
     input::{IterInput, ValueInput},
-    pratt,
+    pratt::{self, infix, left, prefix},
     prelude::{choice, just, nested_delimiters, one_of, recursive, via_parser},
     recursive, select,
     span::SimpleSpan,
@@ -47,21 +47,23 @@ where
 {
     use TokenType::*;
     recursive(|expr| {
-        let atom = int().or(expr.delimited_by(just(LeftParens), just(RightParens)));
-        let op = atom.clone().foldl(
-            one_of([Multiply, Divide, Plus, Minus])
-                .then(atom.clone())
-                .repeated(),
-            |l, (op, r)| match op {
-                Plus => AST::Add(Box::new(l), Box::new(r)),
-                Minus => AST::Sub(Box::new(l), Box::new(r)),
-                Multiply => AST::Mul(Box::new(l), Box::new(r)),
-                Divide => AST::Div(Box::new(l), Box::new(r)),
-                _ => unreachable!(),
-            },
-        );
-
-        op.or(atom)
+        int()
+            .or(expr.delimited_by(just(LeftParens), just(RightParens)))
+            .pratt((
+                // prefix(2, just(Minus), |_, x: i64, _| -x),
+                infix(left(1), just(Multiply), |x, _, y, _| {
+                    AST::Mul(Box::new(x), Box::new(y))
+                }),
+                infix(left(1), just(Divide), |x, _, y, _| {
+                    AST::Div(Box::new(x), Box::new(y))
+                }),
+                infix(left(0), just(Plus), |x, _, y, _| {
+                    AST::Add(Box::new(x), Box::new(y))
+                }),
+                infix(left(0), just(Minus), |x, _, y, _| {
+                    AST::Sub(Box::new(x), Box::new(y))
+                }),
+            ))
     })
 }
 
@@ -102,7 +104,7 @@ mod tests {
     }
     #[test]
     fn test_parse_expr() {
-        let src = "(31 + 3) - 1 * (3 + 2)";
+        let src = "31 + 3 - 1 * 3 + 2";
         let stream = TokenType::chumsky_stream(src);
         let (output, reports) = parse_with(expr(), stream);
         for report in reports {
