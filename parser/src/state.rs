@@ -1,6 +1,9 @@
 use logos::{Lexer, Span};
 
-use crate::{lexer::TokenType, matcher::Matcher};
+use crate::{
+    lexer::TokenType,
+    matcher::{Matcher, MatcherReturn},
+};
 
 pub struct ParseState<'a> {
     source: &'a str,
@@ -16,7 +19,7 @@ impl<'a> ParseState<'a> {
         &self.source[span]
     }
 
-    pub fn try_consume(&mut self, matcher: impl Matcher) -> Option<Vec<(TokenType, Span)>> {
+    pub fn try_consume<T>(&mut self, matcher: impl Matcher<Output = T>) -> MatcherReturn<T> {
         let mut draft = self.lexer.clone();
         let result = matcher.try_consume(&mut draft);
         if result.is_some() {
