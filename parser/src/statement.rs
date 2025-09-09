@@ -71,11 +71,14 @@ pub fn ret() -> Statement {
         .ignore_then(expr())
         .then_ignore(just(Semicolon))
         .map(|ret| Statement::Return(ret))
+        .labelled("return statement")
 }
 
 #[cfg(test)]
 mod tests {
-    use ariadne::Source;
+    use std::{collections::HashMap, fs::File};
+
+    use ariadne::{Cache, FileCache, FnCache, Source, sources};
 
     use crate::{grammar::parse_with, lexer::TokenType, statement::statement};
 
@@ -85,27 +88,31 @@ mod tests {
             fn bar(a) {}
         }";
         let stream = TokenType::chumsky_stream(src);
-        let (parsed, reports) = parse_with(statement(), stream);
+        let (parsed, reports) = parse_with("testing.zzz".to_string(), statement(), stream);
         if reports.is_empty() {
             dbg!(parsed.unwrap());
         } else {
             for report in reports {
-                report.eprint(Source::from(src)).unwrap();
+                report
+                    .eprint(sources(vec![("testing.zzz".to_string(), src)]))
+                    .unwrap();
             }
         }
     }
     #[test]
     fn test_parsing_return() {
         let src = "fn foo(x, y) {
-            return 1 + 3 / 10;
+            return 1 + 3;
         }";
         let stream = TokenType::chumsky_stream(src);
-        let (parsed, reports) = parse_with(statement(), stream);
+        let (parsed, reports) = parse_with("testing.zzz".to_string(), statement(), stream);
         if reports.is_empty() {
             dbg!(parsed.unwrap());
         } else {
             for report in reports {
-                report.eprint(Source::from(src)).unwrap();
+                report
+                    .eprint(sources(vec![("testing.zzz".to_string(), src)]))
+                    .unwrap();
             }
         }
     }

@@ -2,7 +2,7 @@ use ariadne::{Color, Label, Report, ReportKind, Source};
 use chumsky::{
     IterParser, Parser,
     pratt::{infix, left},
-    prelude::{just, recursive},
+    prelude::{just, recursive, via_parser},
     select,
 };
 
@@ -48,7 +48,9 @@ where
     recursive(|expr| {
         int()
             .or(call(expr.clone()))
-            .or(expr.delimited_by(just(LeftParens), just(RightParens)))
+            .or(expr
+                .delimited_by(just(LeftParens), just(RightParens))
+                .labelled("parenthesised expression"))
             .pratt((
                 // prefix(2, just(Minus), |_, x: i64, _| -x),
                 infix(left(1), just(Multiply), |x, _, y, _| {
@@ -64,12 +66,13 @@ where
                     Expr::Sub(Box::new(x), Box::new(y))
                 }),
             ))
+            .labelled("expression")
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use ariadne::Source;
+    use ariadne::{Source, sources};
     use chumsky::Parser;
 
     use crate::{
@@ -88,9 +91,11 @@ mod tests {
     fn test_parse_expr() {
         let src = "31 + 3 - 1 * 3 + f(2, 3 - 1)";
         let stream = TokenType::chumsky_stream(src);
-        let (output, reports) = parse_with(expr(), stream);
+        let (output, reports) = parse_with("testing.zzz".to_string(), expr(), stream);
         for report in reports {
-            report.eprint(Source::from(src)).unwrap();
+            report
+                .eprint(sources(vec![("testing.zzz".to_string(), src)]))
+                .unwrap();
         }
         dbg!(output.unwrap());
     }

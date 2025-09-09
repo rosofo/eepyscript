@@ -1,4 +1,13 @@
 #[derive(Debug, Clone)]
+pub struct Program(pub Vec<Node>);
+
+#[derive(Debug, Clone)]
+pub enum Node {
+    Expr(Expr),
+    Statement(Statement),
+}
+
+#[derive(Debug, Clone)]
 pub enum Expr {
     I32(i32),
     Ident(String),

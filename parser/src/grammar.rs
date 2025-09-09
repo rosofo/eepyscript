@@ -1,4 +1,6 @@
-use ariadne::{Color, Label, Report, ReportKind};
+use std::ops::Range;
+
+use ariadne::{Color, Label, Report, ReportKind, sources};
 use chumsky::{Parser, error::Rich, extra, input::ValueInput, span::SimpleSpan};
 
 use crate::lexer::TokenType;
@@ -24,19 +26,28 @@ where
 }
 
 pub fn parse_with<'src, T, I: EepyInput<'src>>(
+    name: String,
     parser: impl EepyParser<'src, I, T>,
     stream: I,
-) -> (Option<T>, Vec<Report<'src>>) {
+) -> (Option<T>, Vec<Report<'src, (String, Range<usize>)>>) {
     let (output, errs) = parser.parse(stream).into_output_errors();
+
     let reports = errs.into_iter().map(|e| {
-        Report::build(ReportKind::Error, e.span().start..e.span().end)
-            .with_message(e.clone())
-            .with_label(
-                Label::new(e.span().into_range())
-                    .with_message(e.reason())
-                    .with_color(Color::Red),
-            )
-            .finish()
+        Report::build(
+            ReportKind::Error,
+            (name.clone(), e.span().start..e.span().end),
+        )
+        .with_message(e.clone())
+        .with_label(
+            Label::new((name.clone(), e.span().into_range()))
+                .with_message(e.reason())
+                .with_color(Color::Red),
+        )
+        .with_labels(e.contexts().map(|(pat, span)| {
+            Label::new((name.clone(), span.into_range()))
+                .with_message(format!("while parsing {}", pat))
+        }))
+        .finish()
     });
 
     (output, reports.collect())
