@@ -3,6 +3,7 @@ use parser_macros::parser;
 
 use crate::{
     ast::{Param, Scope, Statement},
+    expr::expr,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
 };
@@ -59,7 +60,17 @@ pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Scope {
 #[parser]
 pub fn statement() -> Statement {
     use TokenType::*;
-    recursive(|rec| choice((fn_definition(rec),))).labelled("Statement")
+    recursive(|rec| choice((fn_definition(rec.clone()), ret()))).labelled("Statement")
+}
+
+#[parser]
+pub fn ret() -> Statement {
+    use TokenType::*;
+
+    just(ReturnKeyword)
+        .ignore_then(expr())
+        .then_ignore(just(Semicolon))
+        .map(|ret| Statement::Return(ret))
 }
 
 #[cfg(test)]
@@ -72,6 +83,21 @@ mod tests {
     fn test_parsing_statements() {
         let src = "fn foo(x, y) {
             fn bar(a) {}
+        }";
+        let stream = TokenType::chumsky_stream(src);
+        let (parsed, reports) = parse_with(statement(), stream);
+        if reports.is_empty() {
+            dbg!(parsed.unwrap());
+        } else {
+            for report in reports {
+                report.eprint(Source::from(src)).unwrap();
+            }
+        }
+    }
+    #[test]
+    fn test_parsing_return() {
+        let src = "fn foo(x, y) {
+            return 1 + 3 / 10;
         }";
         let stream = TokenType::chumsky_stream(src);
         let (parsed, reports) = parse_with(statement(), stream);

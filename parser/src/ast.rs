@@ -16,6 +16,7 @@ pub enum Statement {
         params: Vec<Param>,
         body: Scope,
     },
+    Return(Expr),
 }
 
 #[derive(Debug, Clone)]
