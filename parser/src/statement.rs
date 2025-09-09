@@ -1,4 +1,4 @@
-use chumsky::{container::Seq, prelude::*};
+use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
@@ -59,7 +59,7 @@ pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Scope {
 
 #[parser]
 pub fn statement() -> Statement {
-    use TokenType::*;
+    
     recursive(|rec| choice((fn_definition(rec.clone()), ret()))).labelled("Statement")
 }
 
@@ -70,7 +70,7 @@ pub fn ret() -> Statement {
     just(ReturnKeyword)
         .ignore_then(expr())
         .then_ignore(just(Semicolon))
-        .map(|ret| Statement::Return(ret))
+        .map(Statement::Return)
         .labelled("return statement")
 }
 

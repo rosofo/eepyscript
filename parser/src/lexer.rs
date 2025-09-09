@@ -1,7 +1,4 @@
-use chumsky::{
-    input::{Input, Stream, ValueInput},
-    span::SimpleSpan,
-};
+use chumsky::input::{Input, Stream};
 use derive_more::Display;
 use logos::Logos;
 use variantly::Variantly;

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use ariadne::{Color, Label, Report, ReportKind, sources};
+use ariadne::{Color, Label, Report, ReportKind};
 use chumsky::{Parser, error::Rich, extra, input::ValueInput, span::SimpleSpan};
 
 use crate::lexer::TokenType;

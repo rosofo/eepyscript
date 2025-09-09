@@ -1,4 +1,4 @@
-use quote::{TokenStreamExt, quote};
+use quote::quote;
 use unsynn::*;
 
 unsynn! {

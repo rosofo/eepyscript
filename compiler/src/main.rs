@@ -1,9 +1,9 @@
 use std::io::Read;
 
-use ariadne::{Source, sources};
+use ariadne::sources;
 use clap::Parser;
 use clio::{Input, Output};
-use parser::{lexer::TokenType, parse};
+use parser::parse;
 
 #[derive(Parser)]
 #[clap(name = "zzz")]

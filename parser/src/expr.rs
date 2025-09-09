@@ -1,8 +1,7 @@
-use ariadne::{Color, Label, Report, ReportKind, Source};
 use chumsky::{
     IterParser, Parser,
     pratt::{infix, left},
-    prelude::{just, recursive, via_parser},
+    prelude::{just, recursive},
     select,
 };
 
