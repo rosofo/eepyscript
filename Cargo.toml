@@ -5,7 +5,7 @@ edition = "2024"
 
 
 [workspace]
-members = ["parser"]
+members = ["parser", "parser_macros"]
 
 [dependencies]
 nom = "8.0.0"

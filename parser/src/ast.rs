@@ -8,3 +8,22 @@ pub enum Expr {
     Div(Box<Expr>, Box<Expr>),
     Call(Box<Expr>, Vec<Expr>),
 }
+
+#[derive(Debug, Clone)]
+pub enum Statement {
+    FnDef {
+        name: String,
+        params: Vec<Param>,
+        body: Scope,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct Param {
+    pub name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Scope {
+    pub statements: Vec<Statement>,
+}
