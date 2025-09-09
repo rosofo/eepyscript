@@ -25,10 +25,10 @@ pub enum TokenType<'a> {
     Identifier(&'a str),
     #[token(".")]
     Dot,
-    #[token("}")]
-    RightBrace,
     #[token("{")]
     LeftBrace,
+    #[token("}")]
+    RightBrace,
     #[token(":")]
     Colon,
     #[token("...")]

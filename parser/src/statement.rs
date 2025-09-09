@@ -23,6 +23,7 @@ where
             params,
             body,
         })
+        .labelled("FnDef")
 }
 
 #[parser]
@@ -40,6 +41,7 @@ pub fn params() -> Vec<Param> {
                 })
                 .collect()
         })
+        .labelled("Params")
 }
 
 #[parser]
@@ -51,15 +53,13 @@ pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Scope {
         .collect::<Vec<_>>()
         .delimited_by(just(LeftBrace), just(RightBrace))
         .map(|stms| Scope { statements: stms })
+        .labelled("Body")
 }
 
 #[parser]
 pub fn statement() -> Statement {
     use TokenType::*;
-    recursive(|rec| {
-        let atom = choice((fn_definition(rec),));
-        atom.then_ignore(just(Semicolon))
-    })
+    recursive(|rec| choice((fn_definition(rec),))).labelled("Statement")
 }
 
 #[cfg(test)]
@@ -70,11 +70,13 @@ mod tests {
 
     #[test]
     fn test_parsing_statements() {
-        let src = "fn foo(x, y) {}";
+        let src = "fn foo(x, y) {
+            fn bar(a) {}
+        }";
         let stream = TokenType::chumsky_stream(src);
         let (parsed, reports) = parse_with(statement(), stream);
         if reports.is_empty() {
-            parsed.unwrap();
+            dbg!(parsed.unwrap());
         } else {
             for report in reports {
                 report.eprint(Source::from(src)).unwrap();
