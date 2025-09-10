@@ -2,64 +2,15 @@ use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
-    ast::{Param, Scope, Statement},
+    ast::{Expr, Param, Scope, Statement},
     expr::expr,
+    function::fn_definition,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
 };
 
-pub fn fn_definition<'src, I>(
-    statement: impl EepyParser<'src, I, Statement>,
-) -> impl EepyParser<'src, I, Statement>
-where
-    I: EepyInput<'src>,
-{
-    use TokenType::*;
-    let ident = just(FnKeyword).ignore_then(select! {Identifier(ident) => ident});
-    ident
-        .then(params())
-        .then(body(statement))
-        .map(|((name, params), body)| Statement::FnDef {
-            name: name.to_string(),
-            params,
-            body,
-        })
-        .labelled("FnDef")
-}
-
-#[parser]
-pub fn params() -> Vec<Param> {
-    use TokenType::*;
-    select! {Identifier(ident) => ident}
-        .separated_by(just(Comma))
-        .collect::<Vec<_>>()
-        .delimited_by(just(LeftParens), just(RightParens))
-        .map(|idents| {
-            idents
-                .into_iter()
-                .map(|ident| Param {
-                    name: ident.to_string(),
-                })
-                .collect()
-        })
-        .labelled("Params")
-}
-
-#[parser]
-pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Scope {
-    use TokenType::*;
-
-    statement
-        .repeated()
-        .collect::<Vec<_>>()
-        .delimited_by(just(LeftBrace), just(RightBrace))
-        .map(|stms| Scope { statements: stms })
-        .labelled("Body")
-}
-
 #[parser]
 pub fn statement() -> Statement {
-    
     recursive(|rec| choice((fn_definition(rec.clone()), ret()))).labelled("Statement")
 }
 

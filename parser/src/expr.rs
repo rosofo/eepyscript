@@ -4,19 +4,26 @@ use chumsky::{
     prelude::{just, recursive},
     select,
 };
+use parser_macros::parser;
 
 use crate::{
-    ast::Expr,
+    ast::{Expr, Statement},
+    function::fn_expr,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
+    statement::statement,
 };
 
-pub fn int<'src, I>() -> impl EepyParser<'src, I, Expr>
-where
-    I: EepyInput<'src>,
-{
+#[parser]
+pub fn int() -> Expr {
     select! {
             TokenType::LiteralInteger(x) => Expr::I32(x.parse().unwrap()),
+    }
+}
+#[parser]
+pub fn ident() -> Expr {
+    select! {
+            TokenType::Identifier(ident) => Expr::Ident(ident.to_string())
     }
 }
 
@@ -47,6 +54,7 @@ where
     recursive(|expr| {
         int()
             .or(call(expr.clone()))
+            .or(ident())
             .or(expr
                 .delimited_by(just(LeftParens), just(RightParens))
                 .labelled("parenthesised expression"))
@@ -88,7 +96,7 @@ mod tests {
     }
     #[test]
     fn test_parse_expr() {
-        let src = "31 + 3 - 1 * 3 + f(2, 3 - 1)";
+        let src = "x + 3 - 1 * y + f(2, 3 - 1)";
         let stream = TokenType::chumsky_stream(src);
         let (output, reports) = parse_with("testing.zzz".to_string(), expr(), stream);
         for report in reports {
