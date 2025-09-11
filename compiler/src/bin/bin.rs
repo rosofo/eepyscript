@@ -6,16 +6,13 @@ use clio::{Input, Output};
 use parser::parse;
 use tracing::Level;
 
+/// The eepy interpreter 💤
 #[derive(Parser)]
 #[clap(name = "zzz")]
 struct Options {
     /// Input file, use '-' for stdin
     #[clap(value_parser)]
     input: Input,
-
-    /// Output file '-' for stdout
-    #[clap(long, short, value_parser)]
-    output: Output,
 
     #[clap(long, short, default_value = "false")]
     verbose: bool,
