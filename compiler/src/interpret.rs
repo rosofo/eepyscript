@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use parser::ast::{self, Assignment, Body, Expr, Node, Program, Statement};
 use petgraph::graph::NodeIndex;
-use tracing::{Level, info, instrument, span};
+use tracing::{info, instrument};
 
 use crate::{
-    memory::{self, Func, Stack, Value},
+    memory::{Func, Stack, Value},
     resolution::{self, ResolutionGraph},
 };
 

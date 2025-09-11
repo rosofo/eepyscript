@@ -1,10 +1,6 @@
-use std::{
-    collections::{HashMap, HashSet},
-    ops::{Deref, DerefMut, Index, IndexMut},
-};
+use std::ops::Deref;
 
 use parser::ast;
-use petgraph::graph::NodeIndex;
 use variantly::Variantly;
 
 #[derive(Debug, PartialEq, Variantly, Clone)]

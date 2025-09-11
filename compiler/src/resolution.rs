@@ -1,10 +1,9 @@
-use parser::ast::Expr;
 use petgraph::{
     graph::{DiGraph, NodeIndex},
     prelude::*,
     visit::{
-        self, EdgeRef, FilterNode, GraphRef, IntoNeighbors, IntoNodeReferences, NodeIndexable,
-        NodeRef, VisitMap, Visitable, Walker, WalkerIter,
+        EdgeRef, GraphRef,
+        NodeRef, VisitMap, Visitable, Walker,
     },
 };
 use variantly::Variantly;
