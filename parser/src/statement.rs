@@ -2,8 +2,8 @@ use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
-    ast::{Expr, Param, Scope, Statement},
-    expr::expr,
+    ast::{Assignment, Body, Expr, Param, Statement},
+    expr::{expr, ident},
     function::fn_definition,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
@@ -11,7 +11,28 @@ use crate::{
 
 #[parser]
 pub fn statement() -> Statement {
-    recursive(|rec| choice((fn_definition(rec.clone()), ret()))).labelled("Statement")
+    recursive(|rec| {
+        choice((
+            fn_definition(rec.clone()),
+            ret(),
+            assignment().map(Statement::Assignment),
+        ))
+    })
+    .labelled("Statement")
+}
+
+#[parser]
+pub fn assignment() -> Assignment {
+    use TokenType::*;
+
+    select! {Identifier(ident) => ident}
+        .then_ignore(just(Equal))
+        .then(expr())
+        .then_ignore(just(Semicolon))
+        .map(|(name, expr)| Assignment {
+            name: name.to_string(),
+            expr,
+        })
 }
 
 #[parser]

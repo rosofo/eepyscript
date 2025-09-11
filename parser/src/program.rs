@@ -1,8 +1,5 @@
 use crate::grammar::*;
-use chumsky::{
-    IterParser, Parser,
-    prelude::just,
-};
+use chumsky::{IterParser, Parser, prelude::just};
 use parser_macros::parser;
 
 use crate::{
@@ -18,7 +15,7 @@ pub fn program() -> Program {
         .map(Node::Statement)
         .or(expr()
             .then_ignore(just(TokenType::Semicolon))
-            .map(Node::Expr))
+            .map(|expr| Node::Statement(crate::ast::Statement::Expr(expr))))
         .repeated()
         .collect()
         .map(Program)

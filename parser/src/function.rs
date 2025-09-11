@@ -2,7 +2,7 @@ use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
-    ast::{Assignment, Expr, Func, Param, Scope, Statement},
+    ast::{Assignment, Body, Expr, Func, Param, Statement},
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
 };
@@ -26,14 +26,14 @@ pub fn params() -> Vec<Param> {
 }
 
 #[parser]
-pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Scope {
+pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Body {
     use TokenType::*;
 
     statement
         .repeated()
         .collect::<Vec<_>>()
         .delimited_by(just(LeftBrace), just(RightBrace))
-        .map(|stms| Scope { statements: stms })
+        .map(|stms| Body { statements: stms })
         .labelled("Body")
 }
 

@@ -4,6 +4,7 @@ use ariadne::sources;
 use clap::Parser;
 use clio::{Input, Output};
 use parser::parse;
+use tracing::Level;
 
 #[derive(Parser)]
 #[clap(name = "zzz")]
@@ -15,10 +16,23 @@ struct Options {
     /// Output file '-' for stdout
     #[clap(long, short, value_parser)]
     output: Output,
+
+    #[clap(long, short)]
+    verbose: bool,
 }
 
 fn main() {
     let mut opts = Options::parse();
+
+    tracing_subscriber::fmt()
+        .with_max_level(if opts.verbose {
+            Level::DEBUG
+        } else {
+            Level::WARN
+        })
+        .with_ansi(true)
+        .init();
+
     let mut src = String::new();
     opts.input.read_to_string(&mut src).unwrap();
     let file_name = opts

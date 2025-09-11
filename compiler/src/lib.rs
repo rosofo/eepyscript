@@ -1,2 +1,3 @@
 pub mod interpret;
-pub mod scope;
+pub mod memory;
+pub mod resolution;
