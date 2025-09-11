@@ -17,7 +17,7 @@ struct Options {
     #[clap(long, short, value_parser)]
     output: Output,
 
-    #[clap(long, short)]
+    #[clap(long, short, default_value = "false")]
     verbose: bool,
 }
 
