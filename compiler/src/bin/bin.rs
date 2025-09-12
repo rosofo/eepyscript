@@ -1,4 +1,4 @@
-use std::io::Read;
+use std::{io::Read, process::exit};
 
 use ariadne::sources;
 use clap::Parser;
@@ -52,5 +52,8 @@ fn main() {
     };
 
     let mut interpreter = Interpreter::default();
-    interpreter.interpret(&program);
+    if let Err(error) = interpreter.interpret(&program) {
+        eprintln!("{}", error);
+        exit(1);
+    }
 }

@@ -7,32 +7,35 @@ use chumsky::{
 use parser_macros::parser;
 
 use crate::{
-    ast::Expr,
+    ast::{AST, Expr},
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
+    util::{AstParserExt, wrap},
 };
 
 #[parser]
 pub fn int() -> Expr {
-    select! {
+    wrap(select! {
             TokenType::LiteralInteger(x) => Expr::I32(x.parse().unwrap()),
-    }
+    })
 }
 #[parser]
 pub fn ident() -> Expr {
-    select! {
+    wrap(select! {
             TokenType::Identifier(ident) => Expr::Ident(ident.to_string())
-    }
+    })
 }
 
-pub fn call<'src, I: EepyInput<'src>>(
-    expr: impl EepyParser<'src, I, Expr>,
-) -> impl EepyParser<'src, I, Expr> {
+#[parser]
+pub fn call(expr: impl EepyParser<'src, I, AST<Expr>>) -> Expr {
     use TokenType::*;
 
     let ident = select! {
         Identifier(ident) => ident
-    };
+    }
+    .map(|ident| Expr::Ident(ident.to_string()))
+    .ast()
+    .map(|expr| Box::new(expr));
 
     let params = expr
         .separated_by(just(Comma))
@@ -41,13 +44,12 @@ pub fn call<'src, I: EepyInput<'src>>(
 
     ident
         .then(params)
-        .map(|(ident, params)| Expr::Call(Box::new(Expr::Ident(ident.to_string())), params))
+        .map(|(ident, params)| Expr::Call(ident, params))
+        .ast()
 }
 
-pub fn expr<'src, I>() -> impl EepyParser<'src, I, Expr>
-where
-    I: EepyInput<'src>,
-{
+#[parser]
+pub fn expr() -> Expr {
     use TokenType::*;
     recursive(|expr| {
         int()
@@ -58,17 +60,17 @@ where
                 .labelled("parenthesised expression"))
             .pratt((
                 // prefix(2, just(Minus), |_, x: i64, _| -x),
-                infix(left(1), just(Multiply), |x, _, y, _| {
-                    Expr::Mul(Box::new(x), Box::new(y))
+                infix(left(1), just(Multiply), |x, _, y, e| {
+                    AST::from((Expr::Mul(Box::new(x), Box::new(y)), e.span()))
                 }),
-                infix(left(1), just(Divide), |x, _, y, _| {
-                    Expr::Div(Box::new(x), Box::new(y))
+                infix(left(1), just(Divide), |x, _, y, e| {
+                    (Expr::Div(Box::new(x), Box::new(y)), e.span()).into()
                 }),
-                infix(left(0), just(Plus), |x, _, y, _| {
-                    Expr::Add(Box::new(x), Box::new(y))
+                infix(left(0), just(Plus), |x, _, y, e| {
+                    (Expr::Add(Box::new(x), Box::new(y)), e.span()).into()
                 }),
-                infix(left(0), just(Minus), |x, _, y, _| {
-                    Expr::Sub(Box::new(x), Box::new(y))
+                infix(left(0), just(Minus), |x, _, y, e| {
+                    (Expr::Sub(Box::new(x), Box::new(y)), e.span()).into()
                 }),
             ))
             .labelled("expression")

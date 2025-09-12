@@ -1,21 +1,25 @@
-use crate::grammar::*;
+use crate::{grammar::*, util::AstParserExt};
 use chumsky::{IterParser, Parser, prelude::just};
 use parser_macros::parser;
 
 use crate::{
-    ast::{Node, Program},
+    ast::{AST, Node, Program},
     expr::expr,
     lexer::TokenType,
     statement::statement,
 };
 
-#[parser]
-pub fn program() -> Program {
+pub fn program<'src, I>() -> impl EepyParser<'src, I, Program>
+where
+    I: EepyInput<'src>,
+{
     statement()
-        .map(Node::Statement)
         .or(expr()
             .then_ignore(just(TokenType::Semicolon))
-            .map(|expr| Node::Statement(crate::ast::Statement::Expr(expr))))
+            .map(|expr| crate::ast::Statement::Expr(expr))
+            .ast())
+        .map(Node::Statement)
+        .ast()
         .repeated()
         .collect()
         .map(Program)

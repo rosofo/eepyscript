@@ -5,6 +5,7 @@ unsynn! {
     struct FuncDef {
         func: Ident,
         name: Ident,
+        generics: Optional<BracketGroupContaining<CommaDelimitedVec<Ident>>>,
         params: ParenthesisGroup,
         arrow: Arrow,
         out_ty: Type
@@ -45,9 +46,10 @@ fn parser_impl(_arg_stream: TokenStream, token_stream: TokenStream) -> Result<To
     let params = parsed.params.into_token_stream();
     let out_ty = parsed.out_ty.ty.into_token_stream();
     let rest = iter.to_token_stream();
+    let generics = parsed.generics.0.to_token_stream();
 
     let output = quote! {
-        #kw_pub fn #name<'src, I>#params -> impl EepyParser<'src, I, #out_ty> where I: EepyInput<'src>, #rest
+        #kw_pub fn #name<'src, I, #generics>#params -> impl EepyParser<'src, I, AST<#out_ty>> where I: EepyInput<'src>, #rest
     };
 
     Ok(output)

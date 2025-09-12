@@ -1,4 +1,5 @@
 fn foo(x, y) {
     return x + y;
 }
-print(foo(1, 2, igkueghjgdgu));
+x = foo(1, 2);
+print(x);

@@ -2,11 +2,12 @@ use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
-    ast::{Assignment, Statement},
+    ast::{AST, Assignment, Statement},
     expr::expr,
     function::fn_definition,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
+    util::AstParserExt,
 };
 
 #[parser]
@@ -15,7 +16,7 @@ pub fn statement() -> Statement {
         choice((
             fn_definition(rec.clone()),
             ret(),
-            assignment().map(Statement::Assignment),
+            assignment().map(Statement::Assignment).ast(),
         ))
     })
     .labelled("Statement")
@@ -25,14 +26,13 @@ pub fn statement() -> Statement {
 pub fn assignment() -> Assignment {
     use TokenType::*;
 
-    select! {Identifier(ident) => ident}
+    select! {Identifier(ident) => ident.to_string()}
+        .ast()
         .then_ignore(just(Equal))
         .then(expr())
         .then_ignore(just(Semicolon))
-        .map(|(name, expr)| Assignment {
-            name: name.to_string(),
-            expr,
-        })
+        .map(|(name, expr)| Assignment { name, expr })
+        .ast()
 }
 
 #[parser]
@@ -43,6 +43,7 @@ pub fn ret() -> Statement {
         .ignore_then(expr())
         .then_ignore(just(Semicolon))
         .map(Statement::Return)
+        .ast()
         .labelled("return statement")
 }
 

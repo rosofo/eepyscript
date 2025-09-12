@@ -1,46 +1,82 @@
+use std::ops::{Deref, DerefMut};
+
+use chumsky::{container::Container, span::SimpleSpan};
 use variantly::Variantly;
 
 #[derive(Debug, Clone)]
-pub struct Program(pub Vec<Node>);
+pub struct AST<T> {
+    pub node: T,
+    pub span: SimpleSpan,
+}
+
+impl<T> From<(T, SimpleSpan)> for AST<T> {
+    fn from(value: (T, SimpleSpan)) -> Self {
+        Self {
+            node: value.0,
+            span: value.1,
+        }
+    }
+}
+
+impl<T: PartialEq> PartialEq for AST<T> {
+    fn eq(&self, other: &Self) -> bool {
+        &self.node == &other.node
+    }
+}
+
+impl<T> Deref for AST<T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        &self.node
+    }
+}
+impl<T> DerefMut for AST<T> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.node
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Program(pub Vec<AST<Node>>);
 
 #[derive(Debug, Clone)]
 pub enum Node {
-    Statement(Statement),
+    Statement(AST<Statement>),
 }
 
 #[derive(Debug, Clone, Variantly, PartialEq)]
 pub enum Expr {
     I32(i32),
     Ident(String),
-    Add(Box<Expr>, Box<Expr>),
-    Sub(Box<Expr>, Box<Expr>),
-    Mul(Box<Expr>, Box<Expr>),
-    Div(Box<Expr>, Box<Expr>),
-    Call(Box<Expr>, Vec<Expr>),
-    Func(Func),
+    Add(Box<AST<Expr>>, Box<AST<Expr>>),
+    Sub(Box<AST<Expr>>, Box<AST<Expr>>),
+    Mul(Box<AST<Expr>>, Box<AST<Expr>>),
+    Div(Box<AST<Expr>>, Box<AST<Expr>>),
+    Call(Box<AST<Expr>>, Vec<AST<Expr>>),
+    Func(AST<Func>),
 }
 #[derive(Debug, Clone, PartialEq)]
-pub struct Func(pub Vec<Param>, pub Body);
+pub struct Func(pub AST<Vec<Param>>, pub AST<Body>);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
-    Assignment(Assignment),
-    Return(Expr),
-    Expr(Expr),
+    Assignment(AST<Assignment>),
+    Return(AST<Expr>),
+    Expr(AST<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Assignment {
-    pub name: String,
-    pub expr: Expr,
+    pub name: AST<String>,
+    pub expr: AST<Expr>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Param {
-    pub name: String,
+    pub name: AST<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
-    pub statements: Vec<Statement>,
+    pub statements: Vec<AST<Statement>>,
 }

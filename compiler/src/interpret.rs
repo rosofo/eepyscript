@@ -1,12 +1,49 @@
-use itertools::*;
+use crate::{builtins::BuiltinError, prelude::*};
 
-use parser::ast::{self, Assignment, Body, Expr, Node, Program, Statement};
+use parser::ast::{self, AST, Assignment, Body, Expr, Node, Program, Statement};
+use thiserror::Error;
 use tracing::{info, instrument};
 
 use crate::{
     builtins::{BUILTINS, builtin},
     memory::{Func, Stack, Value},
 };
+
+#[derive(Error, Debug)]
+pub enum InterpreterError {
+    #[error(
+        "Builtin function '{name}' was used where a value is expected, but no value was returned."
+    )]
+    BuiltinNoReturn { name: String },
+    #[error("Function didn't return a value where one was expected")]
+    NoReturn,
+    #[error("Unable to resolve variable '{name}'")]
+    UnresolvedVar { name: String },
+    #[error("Type Error:")]
+    TypeError(
+        #[source]
+        #[from]
+        TypeError,
+    ),
+    #[error("Builtin Error:")]
+    BuiltinError(
+        #[source]
+        #[from]
+        BuiltinError,
+    ),
+    #[error(
+        "Function received wrong amount of arguments. Expected: {expected}, Received: {received}"
+    )]
+    WrongArgCount { expected: usize, received: usize },
+}
+
+#[derive(Error, Debug)]
+pub enum TypeError {
+    #[error("Value does not support calling as a function")]
+    CalledNonFunc,
+}
+
+pub type Result<T> = std::result::Result<T, InterpreterError>;
 
 #[derive(Debug)]
 pub struct Interpreter {
@@ -23,46 +60,50 @@ impl Default for Interpreter {
 
 impl Interpreter {
     #[instrument(skip_all)]
-    pub fn interpret(&mut self, program: &Program) -> i32 {
+    pub fn interpret(&mut self, program: &Program) -> Result<()> {
         for node in program.0.iter() {
-            match node {
+            match &**node {
                 Node::Statement(stmt) => {
-                    self.run_statement(stmt);
+                    self.run_statement(stmt)?;
                 }
             }
         }
-
-        0
+        Ok(())
     }
     #[instrument(skip_all)]
-    fn run_statement(&mut self, stmt: &Statement) -> Option<Value> {
+    fn run_statement(&mut self, stmt: &Statement) -> Result<Option<Value>> {
         info!(?stmt, "running statement");
         match stmt {
-            parser::ast::Statement::Assignment(assignment) => self.assign(assignment),
+            parser::ast::Statement::Assignment(assignment) => {
+                self.assign(assignment)?;
+                Ok(None)
+            }
             parser::ast::Statement::Return(ret_expr) => {
-                let val = self.eval_expr(ret_expr);
+                let val = self.eval_expr(ret_expr)?;
                 self.stack.pop_frame();
-                return val;
+                return Ok(Some(val));
             }
-            parser::ast::Statement::Expr(expr) => {
-                self.eval_expr(expr);
-            }
+            parser::ast::Statement::Expr(expr) => match self.eval_expr(expr).map(|v| Some(v)) {
+                Err(InterpreterError::BuiltinNoReturn { name: _ })
+                | Err(InterpreterError::NoReturn) => Ok(None),
+                result => result,
+            },
         }
-        None
     }
     #[instrument(skip_all)]
-    fn assign(&mut self, assignment: &Assignment) {
+    fn assign(&mut self, assignment: &Assignment) -> Result<()> {
         let Assignment { name, expr } = assignment;
-        let val = self.eval_expr(expr).expect("no value");
+        let val = self.eval_expr(expr)?;
         self.stack.push_val(name.clone(), val);
+        Ok(())
     }
     #[instrument(skip_all)]
-    fn eval_expr(&mut self, expr: &Expr) -> Option<Value> {
+    fn eval_expr(&mut self, expr: &AST<Expr>) -> Result<Value> {
         match expr {
-            &Expr::I32(int) => Some(Value::I32(int)),
+            &Expr::I32(int) => Ok(Value::I32(int)),
             Expr::Ident(name) => {
-                let val = self.resolve_var(name);
-                Some(val.clone())
+                let val = self.resolve_var(name)?;
+                Ok(val.clone())
             }
             Expr::Call(name, args) => {
                 if let Expr::Ident(name) = &**name
@@ -72,14 +113,18 @@ impl Interpreter {
                         name,
                         &args
                             .iter()
-                            .filter_map(|arg| self.eval_expr(arg))
-                            .collect::<Vec<_>>(),
-                    )
+                            .map(|arg| self.eval_expr(arg))
+                            .process_results(|iter| iter.collect_vec())?,
+                    )?
+                    .ok_or(InterpreterError::BuiltinNoReturn {
+                        name: name.to_string(),
+                    })
                 } else {
-                    let Some(Value::Func(ref func)) = self.eval_expr(name) else {
-                        panic!()
+                    let func = self.eval_expr(name)?;
+                    let Value::Func(ref func) = func else {
+                        return Err(InterpreterError::TypeError(TypeError::CalledNonFunc));
                     };
-                    Some(self.call(func, args))
+                    self.call(func, args)
                 }
             }
             &Expr::Func(ast::Func(ref params, ref body)) => {
@@ -87,49 +132,59 @@ impl Interpreter {
                     params: params.iter().map(|par| par.name.clone()).collect(),
                     body: body.clone(),
                 });
-                Some(value)
+                Ok(value)
             }
-            Expr::Add(a, b) => Some(Value::I32(
+            Expr::Add(a, b) => Ok(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() + self.eval_expr(b)?.i32().unwrap(),
             )),
-            Expr::Sub(a, b) => Some(Value::I32(
+            Expr::Sub(a, b) => Ok(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() - self.eval_expr(b)?.i32().unwrap(),
             )),
-            Expr::Mul(a, b) => Some(Value::I32(
+            Expr::Mul(a, b) => Ok(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() * self.eval_expr(b)?.i32().unwrap(),
             )),
-            Expr::Div(a, b) => Some(Value::I32(
+            Expr::Div(a, b) => Ok(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() / self.eval_expr(b)?.i32().unwrap(),
             )),
         }
     }
 
     #[instrument(skip_all)]
-    fn bind_func<'a, 'b>(&'a mut self, func: &'b Func, args: &'b [Expr]) -> &'b Body {
+    fn bind_func<'a, 'b>(&'a mut self, func: &'b Func, args: &'b [Expr]) -> Result<&'b Body> {
+        if args.len() != func.params.len() {
+            return Err(InterpreterError::WrongArgCount {
+                expected: func.params.len(),
+                received: args.len(),
+            });
+        }
         self.stack.push_frame();
         for (param, arg) in func.params.iter().zip(args.iter()) {
             self.assign(&Assignment {
                 name: param.clone(),
                 expr: arg.clone(),
-            })
+            })?;
         }
         info!(?args, "Bound function call");
-        &func.body
+        Ok(&func.body)
     }
     #[instrument(skip_all)]
-    fn call(&mut self, func: &Func, args: &[Expr]) -> Value {
-        let bound_block = self.bind_func(func, args);
+    fn call(&mut self, func: &Func, args: &[Expr]) -> Result<Value> {
+        let bound_block = self.bind_func(func, args)?;
         for stmt in bound_block.statements.iter() {
-            if let Some(value) = self.run_statement(stmt) {
-                return value;
+            if let Some(value) = self.run_statement(stmt)? {
+                return Ok(value);
             }
         }
-        panic!();
+        Err(InterpreterError::NoReturn)
     }
 
     #[instrument(skip_all)]
-    fn resolve_var(&self, name: &str) -> &Value {
-        self.stack.resolve(name).unwrap()
+    fn resolve_var(&self, name: &str) -> Result<&Value> {
+        self.stack
+            .resolve(name)
+            .ok_or_else(|| InterpreterError::UnresolvedVar {
+                name: name.to_string(),
+            })
     }
 }
 

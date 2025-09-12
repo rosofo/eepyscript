@@ -11,6 +11,7 @@ path = "src/bin/bin.rs"
 
 [dependencies]
 ariadne = "0.5.1"
+chumsky = { version = "1.0.0-alpha.8", features = ["pratt"] }
 clap = { version = "4.5.47", features = ["derive"] }
 clio = { version = "0.3.5", features = ["clap", "clap-parse", "pipe"] }
 derive_more = { version = "2.0.1", features = ["display"] }

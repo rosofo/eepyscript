@@ -1,3 +1,4 @@
+use crate::ast::AST;
 use chumsky::prelude::*;
 use parser_macros::parser;
 
@@ -5,28 +6,29 @@ use crate::{
     ast::{Assignment, Body, Expr, Func, Param, Statement},
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
+    util::AstParserExt,
 };
 
 #[parser]
 pub fn params() -> Vec<Param> {
     use TokenType::*;
-    select! {Identifier(ident) => ident}
+    select! {Identifier(ident) => ident.to_string()}
+        .ast()
         .separated_by(just(Comma))
         .collect::<Vec<_>>()
         .delimited_by(just(LeftParens), just(RightParens))
         .map(|idents| {
             idents
                 .into_iter()
-                .map(|ident| Param {
-                    name: ident.to_string(),
-                })
-                .collect()
+                .map(|ident| Param { name: ident })
+                .collect::<Vec<_>>()
         })
+        .ast()
         .labelled("Params")
 }
 
 #[parser]
-pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Body {
+pub fn body(statement: impl EepyParser<'src, I, AST<Statement>>) -> Body {
     use TokenType::*;
 
     statement
@@ -34,36 +36,39 @@ pub fn body(statement: impl EepyParser<'src, I, Statement>) -> Body {
         .collect::<Vec<_>>()
         .delimited_by(just(LeftBrace), just(RightBrace))
         .map(|stms| Body { statements: stms })
+        .ast()
         .labelled("Body")
 }
 
-pub fn fn_definition<'src, I>(
-    statement: impl EepyParser<'src, I, Statement>,
-) -> impl EepyParser<'src, I, Statement>
-where
-    I: EepyInput<'src>,
-{
+#[parser]
+pub fn fn_definition(statement: impl EepyParser<'src, I, AST<Statement>>) -> Statement {
     use TokenType::*;
-    let ident = just(FnKeyword).ignore_then(select! {Identifier(ident) => ident});
+    let ident = just(FnKeyword)
+        .ignore_then(select! {Identifier(ident) => ident.to_string()})
+        .ast();
     ident
         .then(params())
         .then(body(statement))
-        .map(|((name, params), body)| {
-            Statement::Assignment(Assignment {
-                name: name.to_string(),
-                expr: Expr::Func(Func(params, body)),
-            })
+        .map_with(|((name, params), body), e| Assignment {
+            name: name,
+            expr: (Expr::Func((Func(params, body), e.span()).into()), e.span()).into(),
         })
+        .ast()
+        .map(Statement::Assignment)
+        .ast()
         .labelled("FnDef")
 }
 
 #[parser]
-pub fn fn_expr(statement: impl EepyParser<'src, I, Statement>) -> Expr {
+pub fn fn_expr(statement: impl EepyParser<'src, I, AST<Statement>>) -> Expr {
     use TokenType::*;
 
     just(FnKeyword)
         .ignore_then(params())
         .then(body(statement))
-        .map(|(params, body)| Expr::Func(Func(params, body)))
+        .map(|(params, body)| Func(params, body))
+        .ast()
+        .map(Expr::Func)
+        .ast()
         .labelled("FnExpr")
 }

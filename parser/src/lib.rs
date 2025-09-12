@@ -11,6 +11,7 @@ pub mod grammar;
 pub mod lexer;
 pub mod program;
 pub mod statement;
+pub mod util;
 
 pub fn parse<'src>(
     name: String,

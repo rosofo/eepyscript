@@ -1,5 +1,6 @@
 use std::ops::Deref;
 
+use chumsky::span::SimpleSpan;
 use parser::ast;
 use variantly::Variantly;
 
@@ -14,6 +15,7 @@ pub enum Value {
 pub struct Func {
     pub params: Vec<String>,
     pub body: ast::Body,
+    pub span: SimpleSpan,
 }
 
 #[derive(Debug, Default)]
