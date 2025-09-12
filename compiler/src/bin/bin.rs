@@ -3,6 +3,7 @@ use std::io::Read;
 use ariadne::sources;
 use clap::Parser;
 use clio::{Input, Output};
+use compiler::interpret::Interpreter;
 use parser::parse;
 use tracing::Level;
 
@@ -39,14 +40,17 @@ fn main() {
         .unwrap()
         .to_string_lossy()
         .to_string();
-    let (parsed, reports) = parse(file_name.clone(), src.as_str());
+    let (program, reports) = parse(file_name.clone(), src.as_str());
 
     for report in reports {
         report
             .eprint(sources(vec![(file_name.clone(), src.as_str())]))
             .expect("failed to print errors");
     }
-    let Some(program) = parsed else {
+    let Some(program) = program else {
         panic!("Encountered error(s)");
     };
+
+    let mut interpreter = Interpreter::default();
+    interpreter.interpret(&program);
 }

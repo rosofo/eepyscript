@@ -3,13 +3,14 @@ use std::ops::Deref;
 use parser::ast;
 use variantly::Variantly;
 
-#[derive(Debug, PartialEq, Variantly, Clone)]
+#[derive(Debug, PartialEq, Variantly, Clone, derive_more::Display)]
 pub enum Value {
     I32(i32),
     Func(Func),
 }
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, derive_more::Display)]
+#[display("fn({})", self.params.join(", "))]
 pub struct Func {
     pub params: Vec<String>,
     pub body: ast::Body,
@@ -18,7 +19,7 @@ pub struct Func {
 #[derive(Debug, Default)]
 pub struct Stack {
     frames: Vec<Frame>,
-    values: Vec<Value>,
+    values: Vec<(String, Value)>,
 }
 
 impl Stack {
@@ -28,19 +29,23 @@ impl Stack {
         };
         self.frames.push(frame);
     }
-    pub fn pop_frame(&mut self) -> Option<std::vec::Drain<'_, Value>> {
+    pub fn pop_frame(&mut self) -> Option<std::vec::Drain<'_, (String, Value)>> {
         let frame = self.frames.pop()?;
         let range = frame.start_index..;
         Some(self.values.drain(range))
     }
-    pub fn push_val(&mut self, val: Value) -> usize {
-        self.values.push(val);
+    pub fn push_val(&mut self, name: String, val: Value) -> usize {
+        self.values.push((name, val));
         self.values.len() - 1
+    }
+
+    pub fn resolve(&self, name: &str) -> Option<&Value> {
+        Some(&self.iter().rfind(|(var, _)| var == name)?.1)
     }
 }
 
 impl Deref for Stack {
-    type Target = [Value];
+    type Target = [(String, Value)];
     fn deref(&self) -> &Self::Target {
         &self.values
     }
@@ -59,13 +64,32 @@ mod tests {
     fn test_basic() {
         let mut stack = Stack::default();
         stack.push_frame();
-        stack.push_val(Value::I32(3));
+        stack.push_val("x".to_string(), Value::I32(3));
         stack.push_frame();
-        stack.push_val(Value::I32(4));
+        stack.push_val("x".to_string(), Value::I32(4));
 
-        assert_eq!(stack.values, vec![Value::I32(3), Value::I32(4)]);
+        assert_eq!(
+            stack.values,
+            vec![
+                ("x".to_string(), Value::I32(3)),
+                ("x".to_string(), Value::I32(4))
+            ]
+        );
 
         stack.pop_frame();
-        assert_eq!(stack.values, vec![Value::I32(3)]);
+        assert_eq!(stack.values, vec![("x".to_string(), Value::I32(3)),]);
+    }
+    #[test]
+    fn test_resolving() {
+        let mut stack = Stack::default();
+        stack.push_frame();
+        stack.push_val("x".to_string(), Value::I32(3));
+        stack.push_frame();
+        stack.push_val("x".to_string(), Value::I32(4));
+
+        assert_eq!(Some(&Value::I32(4)), stack.resolve("x"));
+
+        stack.pop_frame();
+        assert_eq!(Some(&Value::I32(3)), stack.resolve("x"));
     }
 }
