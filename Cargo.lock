@@ -209,6 +209,7 @@ dependencies = [
  "parser",
  "petgraph",
  "test-log",
+ "thiserror",
  "tracing",
  "tracing-subscriber",
  "variantly",

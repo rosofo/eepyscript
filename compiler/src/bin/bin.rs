@@ -2,7 +2,7 @@ use std::io::Read;
 
 use ariadne::sources;
 use clap::Parser;
-use clio::{Input, Output};
+use clio::Input;
 use compiler::interpret::Interpreter;
 use parser::parse;
 use tracing::Level;

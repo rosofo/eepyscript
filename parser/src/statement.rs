@@ -2,8 +2,8 @@ use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
-    ast::{Assignment, Body, Expr, Param, Statement},
-    expr::{expr, ident},
+    ast::{Assignment, Statement},
+    expr::expr,
     function::fn_definition,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,

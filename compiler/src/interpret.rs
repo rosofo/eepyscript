@@ -1,8 +1,6 @@
 use itertools::*;
-use std::collections::HashMap;
 
 use parser::ast::{self, Assignment, Body, Expr, Node, Program, Statement};
-use petgraph::graph::NodeIndex;
 use tracing::{info, instrument};
 
 use crate::{
@@ -28,7 +26,7 @@ impl Interpreter {
     pub fn interpret(&mut self, program: &Program) -> i32 {
         for node in program.0.iter() {
             match node {
-                &Node::Statement(ref stmt) => {
+                Node::Statement(stmt) => {
                     self.run_statement(stmt);
                 }
             }
@@ -62,11 +60,11 @@ impl Interpreter {
     fn eval_expr(&mut self, expr: &Expr) -> Option<Value> {
         match expr {
             &Expr::I32(int) => Some(Value::I32(int)),
-            &Expr::Ident(ref name) => {
+            Expr::Ident(name) => {
                 let val = self.resolve_var(name);
                 Some(val.clone())
             }
-            &Expr::Call(ref name, ref args) => {
+            Expr::Call(name, args) => {
                 if let Expr::Ident(name) = &**name
                     && BUILTINS.contains(name.as_str())
                 {
@@ -74,12 +72,11 @@ impl Interpreter {
                         name,
                         &args
                             .iter()
-                            .map(|arg| self.eval_expr(arg))
-                            .flatten()
+                            .filter_map(|arg| self.eval_expr(arg))
                             .collect::<Vec<_>>(),
                     )
                 } else {
-                    let Some(Value::Func(ref func)) = self.eval_expr(&*name) else {
+                    let Some(Value::Func(ref func)) = self.eval_expr(name) else {
                         panic!()
                     };
                     Some(self.call(func, args))
@@ -92,16 +89,16 @@ impl Interpreter {
                 });
                 Some(value)
             }
-            &Expr::Add(ref a, ref b) => Some(Value::I32(
+            Expr::Add(a, b) => Some(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() + self.eval_expr(b)?.i32().unwrap(),
             )),
-            &Expr::Sub(ref a, ref b) => Some(Value::I32(
+            Expr::Sub(a, b) => Some(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() - self.eval_expr(b)?.i32().unwrap(),
             )),
-            &Expr::Mul(ref a, ref b) => Some(Value::I32(
+            Expr::Mul(a, b) => Some(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() * self.eval_expr(b)?.i32().unwrap(),
             )),
-            &Expr::Div(ref a, ref b) => Some(Value::I32(
+            Expr::Div(a, b) => Some(Value::I32(
                 self.eval_expr(a)?.i32().unwrap() / self.eval_expr(b)?.i32().unwrap(),
             )),
         }

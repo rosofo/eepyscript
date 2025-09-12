@@ -7,11 +7,9 @@ use chumsky::{
 use parser_macros::parser;
 
 use crate::{
-    ast::{Expr, Statement},
-    function::fn_expr,
+    ast::Expr,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
-    statement::statement,
 };
 
 #[parser]
