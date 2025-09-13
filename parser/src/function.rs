@@ -25,6 +25,7 @@ pub fn params() -> Vec<Param> {
         })
         .ast()
         .labelled("Params")
+        .as_context()
 }
 
 #[parser]
@@ -38,6 +39,7 @@ pub fn body(statement: impl EepyParser<'src, I, AST<Statement>>) -> Body {
         .map(|stms| Body { statements: stms })
         .ast()
         .labelled("Body")
+        .as_context()
 }
 
 #[parser]
@@ -57,6 +59,7 @@ pub fn fn_definition(statement: impl EepyParser<'src, I, AST<Statement>>) -> Sta
         .map(Statement::LetAssignment)
         .ast()
         .labelled("FnDef")
+        .as_context()
 }
 
 #[parser]
@@ -71,4 +74,5 @@ pub fn fn_expr(statement: impl EepyParser<'src, I, AST<Statement>>) -> Expr {
         .map(Expr::Func)
         .ast()
         .labelled("FnExpr")
+        .as_context()
 }

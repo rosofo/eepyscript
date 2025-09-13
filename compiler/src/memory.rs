@@ -8,6 +8,7 @@ use variantly::Variantly;
 #[derive(Debug, PartialEq, Variantly, Clone, derive_more::Display)]
 pub enum Value {
     I32(i32),
+    Bool(bool),
     Func(Func),
 }
 

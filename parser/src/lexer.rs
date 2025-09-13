@@ -72,6 +72,10 @@ pub enum TokenType<'a> {
     LessEqualComparison,
 
     // Key words
+    #[token("if")]
+    IfKeyword,
+    #[token("else")]
+    ElseKeyword,
     #[token("fn")]
     FnKeyword,
     #[token("return")]

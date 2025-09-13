@@ -5,6 +5,7 @@ use ariadne::Report;
 use crate::{ast::Program, grammar::parse_with, lexer::TokenType};
 
 pub mod ast;
+pub mod control_flow;
 pub mod expr;
 pub mod function;
 pub mod grammar;

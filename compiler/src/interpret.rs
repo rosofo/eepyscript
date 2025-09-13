@@ -3,7 +3,7 @@ use std::ops::{Deref, Range};
 use crate::{builtins::BuiltinError, prelude::*};
 
 use chumsky::span::SimpleSpan;
-use parser::ast::{self, AST, Assignment, Body, Expr, Node, Program, Statement};
+use parser::ast::{self, AST, Assignment, Body, Else, Expr, If, Node, Program, Statement};
 use thiserror::Error;
 use tracing::{info, instrument};
 use variantly::Variantly;
@@ -52,6 +52,8 @@ pub enum InterpreterError {
 pub enum TypeError {
     #[error("Value does not support calling as a function")]
     CalledNonFunc { span: Range<usize> },
+    #[error("Expected boolean predicate")]
+    NonBoolPredicate { span: Range<usize> },
 }
 
 pub type Result<T> = std::result::Result<T, InterpreterError>;
@@ -103,6 +105,10 @@ impl Interpreter {
                 | Err(InterpreterError::NoReturn { .. }) => Ok(None),
                 result => result,
             },
+            parser::ast::Statement::If(if_statement) => {
+                self.control_flow_if(if_statement)?;
+                Ok(None)
+            }
         }
     }
     #[instrument(skip_all)]
@@ -127,6 +133,7 @@ impl Interpreter {
     fn eval_expr(&mut self, expr: &AST<Expr>) -> Result<Value> {
         match &**expr {
             &Expr::I32(int) => Ok(Value::I32(int)),
+            Expr::Bool(bool) => Ok(Value::Bool(*bool)),
             Expr::Ident(name) => {
                 let val = self.resolve_var(name, expr.span)?;
                 Ok(val.clone())
@@ -225,6 +232,46 @@ impl Interpreter {
                 name: name.to_string(),
                 span: span.into_range(),
             })
+    }
+
+    #[instrument(skip_all)]
+    fn control_flow_if(&mut self, if_statement: &AST<If>) -> Result<()> {
+        let mut span = if_statement.span;
+        let mut predicate = &if_statement.0;
+        let mut body = &if_statement.1;
+        let mut tail = if_statement.2.as_ref();
+
+        loop {
+            let pred_val =
+                self.eval_expr(predicate)?
+                    .bool()
+                    .ok_or(TypeError::NonBoolPredicate {
+                        span: span.into_range(),
+                    })?;
+            if pred_val {
+                for stmt in body.statements.iter() {
+                    self.run_statement(stmt)?;
+                }
+                break;
+            } else {
+                let Some(next) = &tail else {
+                    return Ok(());
+                };
+                span = next.span;
+                if let Some(elseif) = next.else_if_ref() {
+                    predicate = &elseif.0;
+                    body = &elseif.1;
+                    tail = elseif.2.as_ref().map(|tail| tail.as_ref());
+                } else {
+                    let body = next.else_variant_ref().unwrap();
+                    for stmt in body.statements.iter() {
+                        self.run_statement(stmt)?;
+                    }
+                    break;
+                }
+            }
+        }
+        Ok(())
     }
 }
 

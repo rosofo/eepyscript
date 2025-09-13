@@ -48,6 +48,7 @@ pub enum Node {
 pub enum Expr {
     I32(i32),
     Ident(String),
+    Bool(bool),
     Add(Box<AST<Expr>>, Box<AST<Expr>>),
     Sub(Box<AST<Expr>>, Box<AST<Expr>>),
     Mul(Box<AST<Expr>>, Box<AST<Expr>>),
@@ -64,6 +65,17 @@ pub enum Statement {
     Assignment(AST<Assignment>),
     Return(AST<Expr>),
     Expr(AST<Expr>),
+    If(AST<If>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct If(pub AST<Expr>, pub AST<Body>, pub Option<AST<Else>>);
+
+#[derive(Debug, Clone, PartialEq, Variantly)]
+pub enum Else {
+    ElseIf(AST<Expr>, AST<Body>, Option<Box<AST<Else>>>),
+    #[variantly(rename = "else_variant")]
+    Else(AST<Body>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

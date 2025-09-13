@@ -31,6 +31,7 @@ pub fn parse_with<'src, T, I: EepyInput<'src>>(
     stream: I,
 ) -> (Option<T>, Vec<Report<'src, (String, Range<usize>)>>) {
     let (output, errs) = parser.parse(stream).into_output_errors();
+    dbg!(&errs);
 
     let reports = errs.into_iter().map(|e| {
         Report::build(

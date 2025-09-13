@@ -1,7 +1,7 @@
 use chumsky::{
     IterParser, Parser,
     pratt::{infix, left},
-    prelude::{just, recursive},
+    prelude::{choice, just, recursive},
     select,
 };
 use parser_macros::parser;
@@ -24,6 +24,14 @@ pub fn ident() -> Expr {
     wrap(select! {
             TokenType::Identifier(ident) => Expr::Ident(ident.to_string())
     })
+}
+
+#[parser]
+pub fn boolean() -> Expr {
+    use TokenType::*;
+    choice((just(TrueKeyword).to(true), just(FalseKeyword).to(false)))
+        .map(Expr::Bool)
+        .ast()
 }
 
 #[parser]
@@ -55,9 +63,11 @@ pub fn expr() -> Expr {
         int()
             .or(call(expr.clone()))
             .or(ident())
+            .or(boolean())
             .or(expr
                 .delimited_by(just(LeftParens), just(RightParens))
-                .labelled("parenthesised expression"))
+                .labelled("parenthesised expression")
+                .as_context())
             .pratt((
                 // prefix(2, just(Minus), |_, x: i64, _| -x),
                 infix(left(1), just(Multiply), |x, _, y, e| {
@@ -74,6 +84,7 @@ pub fn expr() -> Expr {
                 }),
             ))
             .labelled("expression")
+            .as_context()
     })
 }
 

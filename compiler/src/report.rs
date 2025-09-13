@@ -38,6 +38,10 @@ pub fn report(file_name: String, src: &str, mut error: InterpreterError) {
                     Report::build(ReportKind::Error, (file_name.clone(), span.clone()))
                         .with_label(Label::new((file_name.clone(), span)).with_message(ty_msg))
                 }
+                TypeError::NonBoolPredicate { span } => {
+                    Report::build(ReportKind::Error, (file_name.clone(), span.clone()))
+                        .with_label(Label::new((file_name.clone(), span)).with_message(ty_msg))
+                }
             }
         }
         InterpreterError::NoReturn { func_def_span } => Report::build(

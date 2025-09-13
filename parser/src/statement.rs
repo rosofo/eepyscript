@@ -3,6 +3,7 @@ use parser_macros::parser;
 
 use crate::{
     ast::{AST, Assignment, Statement},
+    control_flow::if_statement,
     expr::expr,
     function::fn_definition,
     grammar::{EepyInput, EepyParser},
@@ -12,15 +13,22 @@ use crate::{
 
 #[parser]
 pub fn statement() -> Statement {
+    use TokenType::*;
     recursive(|rec| {
         choice((
             fn_definition(rec.clone()),
             ret(),
             let_assignment().map(Statement::LetAssignment).ast(),
             assignment().map(Statement::Assignment).ast(),
+            if_statement(rec).map(Statement::If).ast(),
+            expr()
+                .then_ignore(just(Semicolon))
+                .map(Statement::Expr)
+                .ast(),
         ))
     })
     .labelled("Statement")
+    .as_context()
 }
 
 #[parser]
@@ -53,6 +61,7 @@ pub fn ret() -> Statement {
         .map(Statement::Return)
         .ast()
         .labelled("return statement")
+        .as_context()
 }
 
 #[cfg(test)]
