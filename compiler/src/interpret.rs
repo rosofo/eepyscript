@@ -44,6 +44,8 @@ pub enum InterpreterError {
         func_def_span: Range<usize>,
         call_span: Range<usize>,
     },
+    #[error("Assignment to undeclared variable")]
+    UndeclaredAssignment { span: Range<usize> },
 }
 
 #[derive(Error, Debug)]
@@ -87,6 +89,10 @@ impl Interpreter {
                 self.assign(assignment)?;
                 Ok(None)
             }
+            parser::ast::Statement::LetAssignment(assignment) => {
+                self.declare(assignment)?;
+                Ok(None)
+            }
             parser::ast::Statement::Return(ret_expr) => {
                 let val = self.eval_expr(ret_expr)?;
                 self.stack.pop_frame();
@@ -100,10 +106,21 @@ impl Interpreter {
         }
     }
     #[instrument(skip_all)]
-    fn assign(&mut self, assignment: &Assignment) -> Result<()> {
+    fn declare(&mut self, assignment: &Assignment) -> Result<()> {
         let Assignment { name, expr } = assignment;
         let val = self.eval_expr(expr)?;
         self.stack.push_val(name.deref().clone(), val);
+        Ok(())
+    }
+    #[instrument(skip_all)]
+    fn assign(&mut self, assignment: &Assignment) -> Result<()> {
+        let Assignment { name, expr } = assignment;
+        let val = self.eval_expr(expr)?;
+        if !self.stack.reassign(&*name, val) {
+            return Err(InterpreterError::UndeclaredAssignment {
+                span: name.span.into_range(),
+            });
+        }
         Ok(())
     }
     #[instrument(skip_all)]
@@ -179,7 +196,7 @@ impl Interpreter {
         }
         self.stack.push_frame();
         for (param, arg) in func.params.iter().zip(args.iter()) {
-            self.assign(&Assignment {
+            self.declare(&Assignment {
                 name: param.clone(),
                 expr: arg.clone(),
             })?;
@@ -218,7 +235,9 @@ mod tests {
         ast::{Node, Program},
         parse,
     };
-    use tracing::info;
+    use tracing::{info, instrument::WithSubscriber};
+    use tracing_fluent_assertions::{AssertionRegistry, AssertionsLayer};
+    use tracing_subscriber::{Registry, layer::SubscriberExt};
 
     use crate::{interpret::Interpreter, memory::Value};
 
@@ -255,5 +274,23 @@ mod tests {
     fn test_printing() {
         let src = "fn f(x, y) {return x + y;} print(f(1, 2));";
         let interp = run(src);
+    }
+
+    #[test_log::test]
+    fn test_closure_capture() {
+        let src = "x = 1; fn f(){x = x + 1; return x;} x = 2; print(f()); x = f();";
+
+        let interp = run(src);
+        let (name, val) = &interp.stack[0];
+        assert_eq!(name, "x");
+        assert_eq!(val, &Value::I32(2));
+    }
+
+    fn setup_trace_assertions() -> AssertionRegistry {
+        let assertion_registry = AssertionRegistry::default();
+        let base_subscriber = Registry::default();
+        let subscriber = base_subscriber.with(AssertionsLayer::new(&assertion_registry));
+        tracing::subscriber::set_global_default(subscriber).unwrap();
+        assertion_registry
     }
 }

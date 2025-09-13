@@ -1,6 +1,7 @@
 use std::{collections::HashSet, sync::LazyLock};
 
 use thiserror::Error;
+use tracing::{debug, instrument};
 
 use crate::memory::Value;
 
@@ -16,13 +17,16 @@ pub enum BuiltinError {
 
 pub type Result<T> = std::result::Result<T, BuiltinError>;
 
+#[instrument(skip(args))]
 pub fn builtin<'a, 'b>(
     name: &'a str,
     args: impl IntoIterator<Item = &'b Value>,
 ) -> Result<Option<Value>> {
     match name {
         "print" => {
-            print(args.into_iter().next().ok_or(BuiltinError::Arity(1))?);
+            let arg = args.into_iter().next().ok_or(BuiltinError::Arity(1))?;
+            debug!(?arg);
+            print(arg);
             Ok(None)
         }
         _ => Err(BuiltinError::UnknownBuiltin),

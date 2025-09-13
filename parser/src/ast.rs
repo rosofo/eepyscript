@@ -60,6 +60,7 @@ pub struct Func(pub AST<Vec<Param>>, pub AST<Body>);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
+    LetAssignment(AST<Assignment>),
     Assignment(AST<Assignment>),
     Return(AST<Expr>),
     Expr(AST<Expr>),

@@ -1,5 +1,12 @@
+let a = 1;
+fn foo2(x) {
+    let a = x + a;
+    let a = 2;
+    return a;
+}
 fn foo(x, y) {
     return x + y;
 }
-x = foo(1, 2, 1);
-x(x);
+print(a);
+print(foo2(2));
+print(a);

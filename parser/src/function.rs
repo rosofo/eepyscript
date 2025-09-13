@@ -54,7 +54,7 @@ pub fn fn_definition(statement: impl EepyParser<'src, I, AST<Statement>>) -> Sta
             expr: (Expr::Func((Func(params, body), e.span()).into()), e.span()).into(),
         })
         .ast()
-        .map(Statement::Assignment)
+        .map(Statement::LetAssignment)
         .ast()
         .labelled("FnDef")
 }

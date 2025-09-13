@@ -25,4 +25,5 @@ variantly = "0.4.0"
 
 [dev-dependencies]
 test-log = { version = "0.2.18", features = ["trace"] }
+tracing-fluent-assertions = "0.3.0"
 tracing-subscriber = { version = "0.3.20", features = ["ansi"] }

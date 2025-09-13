@@ -16,6 +16,7 @@ pub fn statement() -> Statement {
         choice((
             fn_definition(rec.clone()),
             ret(),
+            let_assignment().map(Statement::LetAssignment).ast(),
             assignment().map(Statement::Assignment).ast(),
         ))
     })
@@ -33,6 +34,13 @@ pub fn assignment() -> Assignment {
         .then_ignore(just(Semicolon))
         .map(|(name, expr)| Assignment { name, expr })
         .ast()
+}
+
+#[parser]
+pub fn let_assignment() -> Assignment {
+    use TokenType::*;
+
+    just(LetKeyword).ignore_then(assignment())
 }
 
 #[parser]

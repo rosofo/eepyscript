@@ -45,6 +45,22 @@ impl Stack {
     pub fn resolve(&self, name: &str) -> Option<&Value> {
         Some(&self.iter().rfind(|(var, _)| var == name)?.1)
     }
+    pub fn resolve_idx(&self, name: &str) -> Option<usize> {
+        Some(
+            self.iter()
+                .enumerate()
+                .rfind(|(_, (var, _))| var == name)?
+                .0,
+        )
+    }
+
+    pub fn reassign(&mut self, name: &str, val: Value) -> bool {
+        let Some(idx) = self.resolve_idx(name) else {
+            return false;
+        };
+        self.values[idx].1 = val;
+        true
+    }
 }
 
 impl Deref for Stack {
@@ -94,5 +110,16 @@ mod tests {
 
         stack.pop_frame();
         assert_eq!(Some(&Value::I32(3)), stack.resolve("x"));
+    }
+    #[test]
+    fn test_reassign() {
+        let mut stack = Stack::default();
+        stack.push_frame();
+        stack.push_val("x".to_string(), Value::I32(3));
+        stack.push_frame();
+        stack.reassign("x", Value::I32(4));
+
+        assert_eq!(stack.len(), 1);
+        assert_eq!(&stack[0].1, &Value::I32(4));
     }
 }
