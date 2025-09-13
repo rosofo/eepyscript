@@ -69,17 +69,35 @@ pub fn expr() -> Expr {
                 .labelled("parenthesised expression")
                 .as_context())
             .pratt((
-                // prefix(2, just(Minus), |_, x: i64, _| -x),
-                infix(left(1), just(Multiply), |x, _, y, e| {
+                // prefix(3, just(Minus), |_, x, _| -x),
+                infix(left(3), just(NotEqualComparison), |x, _, y, e| {
+                    (Expr::Ne(Box::new(x), Box::new(y)), e.span()).into()
+                }),
+                infix(left(3), just(LessThan), |x, _, y, e| {
+                    (Expr::Lt(Box::new(x), Box::new(y)), e.span()).into()
+                }),
+                infix(left(3), just(LessEqualComparison), |x, _, y, e| {
+                    (Expr::Le(Box::new(x), Box::new(y)), e.span()).into()
+                }),
+                infix(left(3), just(GreaterThan), |x, _, y, e| {
+                    (Expr::Gt(Box::new(x), Box::new(y)), e.span()).into()
+                }),
+                infix(left(3), just(GreaterEqualComparison), |x, _, y, e| {
+                    (Expr::Ge(Box::new(x), Box::new(y)), e.span()).into()
+                }),
+                infix(left(3), just(DoubleEqualComparison), |x, _, y, e| {
+                    (Expr::Eq(Box::new(x), Box::new(y)), e.span()).into()
+                }),
+                infix(left(2), just(Multiply), |x, _, y, e| {
                     AST::from((Expr::Mul(Box::new(x), Box::new(y)), e.span()))
                 }),
-                infix(left(1), just(Divide), |x, _, y, e| {
+                infix(left(2), just(Divide), |x, _, y, e| {
                     (Expr::Div(Box::new(x), Box::new(y)), e.span()).into()
                 }),
-                infix(left(0), just(Plus), |x, _, y, e| {
+                infix(left(1), just(Plus), |x, _, y, e| {
                     (Expr::Add(Box::new(x), Box::new(y)), e.span()).into()
                 }),
-                infix(left(0), just(Minus), |x, _, y, e| {
+                infix(left(1), just(Minus), |x, _, y, e| {
                     (Expr::Sub(Box::new(x), Box::new(y)), e.span()).into()
                 }),
             ))

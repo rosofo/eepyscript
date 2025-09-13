@@ -54,6 +54,12 @@ pub enum Expr {
     Mul(Box<AST<Expr>>, Box<AST<Expr>>),
     Div(Box<AST<Expr>>, Box<AST<Expr>>),
     Call(Box<AST<Expr>>, Vec<AST<Expr>>),
+    Lt(Box<AST<Expr>>, Box<AST<Expr>>),
+    Le(Box<AST<Expr>>, Box<AST<Expr>>),
+    Ne(Box<AST<Expr>>, Box<AST<Expr>>),
+    Eq(Box<AST<Expr>>, Box<AST<Expr>>),
+    Gt(Box<AST<Expr>>, Box<AST<Expr>>),
+    Ge(Box<AST<Expr>>, Box<AST<Expr>>),
     Func(AST<Func>),
 }
 #[derive(Debug, Clone, PartialEq)]

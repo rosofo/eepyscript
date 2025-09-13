@@ -54,6 +54,11 @@ pub enum TypeError {
     CalledNonFunc { span: Range<usize> },
     #[error("Expected boolean predicate")]
     NonBoolPredicate { span: Range<usize> },
+    #[error("Operator doesn't support this type")]
+    Operator {
+        span: Range<usize>,
+        val_span: Range<usize>,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, InterpreterError>;
@@ -105,10 +110,7 @@ impl Interpreter {
                 | Err(InterpreterError::NoReturn { .. }) => Ok(None),
                 result => result,
             },
-            parser::ast::Statement::If(if_statement) => {
-                self.control_flow_if(if_statement)?;
-                Ok(None)
-            }
+            parser::ast::Statement::If(if_statement) => self.control_flow_if(if_statement),
         }
     }
     #[instrument(skip_all)]
@@ -131,6 +133,14 @@ impl Interpreter {
     }
     #[instrument(skip_all)]
     fn eval_expr(&mut self, expr: &AST<Expr>) -> Result<Value> {
+        let expr_span = expr.span.into_range();
+        let get_i32 = |val: Value, span: SimpleSpan| {
+            val.i32().ok_or(TypeError::Operator {
+                span: expr_span.clone(),
+                val_span: span.into_range(),
+            })
+        };
+
         match &**expr {
             &Expr::I32(int) => Ok(Value::I32(int)),
             Expr::Bool(bool) => Ok(Value::Bool(*bool)),
@@ -140,6 +150,7 @@ impl Interpreter {
             }
             Expr::Call(name, args) => {
                 let name_span = name.span;
+
                 if let Expr::Ident(name) = &***name
                     && BUILTINS.contains(name.as_str())
                 {
@@ -174,16 +185,34 @@ impl Interpreter {
                 Ok(value)
             }
             Expr::Add(a, b) => Ok(Value::I32(
-                self.eval_expr(a)?.i32().unwrap() + self.eval_expr(b)?.i32().unwrap(),
+                get_i32(self.eval_expr(a)?, a.span)? + get_i32(self.eval_expr(b)?, b.span)?,
             )),
             Expr::Sub(a, b) => Ok(Value::I32(
-                self.eval_expr(a)?.i32().unwrap() - self.eval_expr(b)?.i32().unwrap(),
+                get_i32(self.eval_expr(a)?, a.span)? - get_i32(self.eval_expr(b)?, b.span)?,
             )),
             Expr::Mul(a, b) => Ok(Value::I32(
-                self.eval_expr(a)?.i32().unwrap() * self.eval_expr(b)?.i32().unwrap(),
+                get_i32(self.eval_expr(a)?, a.span)? * get_i32(self.eval_expr(b)?, b.span)?,
             )),
             Expr::Div(a, b) => Ok(Value::I32(
-                self.eval_expr(a)?.i32().unwrap() / self.eval_expr(b)?.i32().unwrap(),
+                get_i32(self.eval_expr(a)?, a.span)? / get_i32(self.eval_expr(b)?, b.span)?,
+            )),
+            Expr::Ne(a, b) => Ok(Value::Bool(
+                get_i32(self.eval_expr(a)?, a.span)? != get_i32(self.eval_expr(b)?, b.span)?,
+            )),
+            Expr::Lt(a, b) => Ok(Value::Bool(
+                get_i32(self.eval_expr(a)?, a.span)? < get_i32(self.eval_expr(b)?, b.span)?,
+            )),
+            Expr::Le(a, b) => Ok(Value::Bool(
+                get_i32(self.eval_expr(a)?, a.span)? <= get_i32(self.eval_expr(b)?, b.span)?,
+            )),
+            Expr::Eq(a, b) => Ok(Value::Bool(
+                get_i32(self.eval_expr(a)?, a.span)? == get_i32(self.eval_expr(b)?, b.span)?,
+            )),
+            Expr::Ge(a, b) => Ok(Value::Bool(
+                get_i32(self.eval_expr(a)?, a.span)? >= get_i32(self.eval_expr(b)?, b.span)?,
+            )),
+            Expr::Gt(a, b) => Ok(Value::Bool(
+                get_i32(self.eval_expr(a)?, a.span)? > get_i32(self.eval_expr(b)?, b.span)?,
             )),
         }
     }
@@ -235,7 +264,7 @@ impl Interpreter {
     }
 
     #[instrument(skip_all)]
-    fn control_flow_if(&mut self, if_statement: &AST<If>) -> Result<()> {
+    fn control_flow_if(&mut self, if_statement: &AST<If>) -> Result<Option<Value>> {
         let mut span = if_statement.span;
         let mut predicate = &if_statement.0;
         let mut body = &if_statement.1;
@@ -250,12 +279,15 @@ impl Interpreter {
                     })?;
             if pred_val {
                 for stmt in body.statements.iter() {
-                    self.run_statement(stmt)?;
+                    let result = self.run_statement(stmt)?;
+                    if result.is_some() {
+                        return Ok(result);
+                    }
                 }
                 break;
             } else {
                 let Some(next) = &tail else {
-                    return Ok(());
+                    return Ok(None);
                 };
                 span = next.span;
                 if let Some(elseif) = next.else_if_ref() {
@@ -265,13 +297,16 @@ impl Interpreter {
                 } else {
                     let body = next.else_variant_ref().unwrap();
                     for stmt in body.statements.iter() {
-                        self.run_statement(stmt)?;
+                        let result = self.run_statement(stmt)?;
+                        if result.is_some() {
+                            return Ok(result);
+                        }
                     }
                     break;
                 }
             }
         }
-        Ok(())
+        Ok(None)
     }
 }
 
