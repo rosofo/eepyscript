@@ -1,7 +1,8 @@
 use std::ops::Deref;
 
 use chumsky::span::SimpleSpan;
-use parser::ast;
+use itertools::Itertools;
+use parser::ast::{self, AST};
 use variantly::Variantly;
 
 #[derive(Debug, PartialEq, Variantly, Clone, derive_more::Display)]
@@ -11,10 +12,10 @@ pub enum Value {
 }
 
 #[derive(Debug, PartialEq, Clone, derive_more::Display)]
-#[display("fn({})", self.params.join(", "))]
+#[display("fn({})", self.params.iter().map(|p| &**p).join(", "))]
 pub struct Func {
-    pub params: Vec<String>,
-    pub body: ast::Body,
+    pub params: Vec<AST<String>>,
+    pub body: AST<ast::Body>,
     pub span: SimpleSpan,
 }
 

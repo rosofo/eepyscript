@@ -1,24 +1,28 @@
+use std::ops::{Deref, Range};
+
 use crate::{builtins::BuiltinError, prelude::*};
 
+use chumsky::span::SimpleSpan;
 use parser::ast::{self, AST, Assignment, Body, Expr, Node, Program, Statement};
 use thiserror::Error;
 use tracing::{info, instrument};
+use variantly::Variantly;
 
 use crate::{
     builtins::{BUILTINS, builtin},
     memory::{Func, Stack, Value},
 };
 
-#[derive(Error, Debug)]
+#[derive(Error, Debug, Variantly)]
 pub enum InterpreterError {
     #[error(
         "Builtin function '{name}' was used where a value is expected, but no value was returned."
     )]
-    BuiltinNoReturn { name: String },
+    BuiltinNoReturn { name: String, span: Range<usize> },
     #[error("Function didn't return a value where one was expected")]
-    NoReturn,
+    NoReturn { func_def_span: Range<usize> },
     #[error("Unable to resolve variable '{name}'")]
-    UnresolvedVar { name: String },
+    UnresolvedVar { name: String, span: Range<usize> },
     #[error("Type Error:")]
     TypeError(
         #[source]
@@ -34,13 +38,18 @@ pub enum InterpreterError {
     #[error(
         "Function received wrong amount of arguments. Expected: {expected}, Received: {received}"
     )]
-    WrongArgCount { expected: usize, received: usize },
+    WrongArgCount {
+        expected: usize,
+        received: usize,
+        func_def_span: Range<usize>,
+        call_span: Range<usize>,
+    },
 }
 
 #[derive(Error, Debug)]
 pub enum TypeError {
     #[error("Value does not support calling as a function")]
-    CalledNonFunc,
+    CalledNonFunc { span: Range<usize> },
 }
 
 pub type Result<T> = std::result::Result<T, InterpreterError>;
@@ -84,8 +93,8 @@ impl Interpreter {
                 return Ok(Some(val));
             }
             parser::ast::Statement::Expr(expr) => match self.eval_expr(expr).map(|v| Some(v)) {
-                Err(InterpreterError::BuiltinNoReturn { name: _ })
-                | Err(InterpreterError::NoReturn) => Ok(None),
+                Err(InterpreterError::BuiltinNoReturn { .. })
+                | Err(InterpreterError::NoReturn { .. }) => Ok(None),
                 result => result,
             },
         }
@@ -94,19 +103,20 @@ impl Interpreter {
     fn assign(&mut self, assignment: &Assignment) -> Result<()> {
         let Assignment { name, expr } = assignment;
         let val = self.eval_expr(expr)?;
-        self.stack.push_val(name.clone(), val);
+        self.stack.push_val(name.deref().clone(), val);
         Ok(())
     }
     #[instrument(skip_all)]
     fn eval_expr(&mut self, expr: &AST<Expr>) -> Result<Value> {
-        match expr {
+        match &**expr {
             &Expr::I32(int) => Ok(Value::I32(int)),
             Expr::Ident(name) => {
-                let val = self.resolve_var(name)?;
+                let val = self.resolve_var(name, expr.span)?;
                 Ok(val.clone())
             }
             Expr::Call(name, args) => {
-                if let Expr::Ident(name) = &**name
+                let name_span = name.span;
+                if let Expr::Ident(name) = &***name
                     && BUILTINS.contains(name.as_str())
                 {
                     builtin(
@@ -118,19 +128,24 @@ impl Interpreter {
                     )?
                     .ok_or(InterpreterError::BuiltinNoReturn {
                         name: name.to_string(),
+                        span: name_span.into_range(),
                     })
                 } else {
                     let func = self.eval_expr(name)?;
                     let Value::Func(ref func) = func else {
-                        return Err(InterpreterError::TypeError(TypeError::CalledNonFunc));
+                        return Err(InterpreterError::TypeError(TypeError::CalledNonFunc {
+                            span: name_span.into_range(),
+                        }));
                     };
                     self.call(func, args)
                 }
             }
-            &Expr::Func(ast::Func(ref params, ref body)) => {
+            &Expr::Func(ref func) => {
+                let ast::Func(params, body) = &**func;
                 let value = Value::Func(Func {
                     params: params.iter().map(|par| par.name.clone()).collect(),
                     body: body.clone(),
+                    span: func.span,
                 });
                 Ok(value)
             }
@@ -150,11 +165,16 @@ impl Interpreter {
     }
 
     #[instrument(skip_all)]
-    fn bind_func<'a, 'b>(&'a mut self, func: &'b Func, args: &'b [Expr]) -> Result<&'b Body> {
+    fn bind_func<'a, 'b>(&'a mut self, func: &'b Func, args: &'b [AST<Expr>]) -> Result<&'b Body> {
         if args.len() != func.params.len() {
+            let starts = args.iter().map(|arg| arg.span.start);
+            let ends = args.iter().map(|arg| arg.span.end);
+
             return Err(InterpreterError::WrongArgCount {
                 expected: func.params.len(),
                 received: args.len(),
+                func_def_span: func.span.into_range(),
+                call_span: starts.min().unwrap_or_default()..ends.max().unwrap_or_default(),
             });
         }
         self.stack.push_frame();
@@ -168,22 +188,25 @@ impl Interpreter {
         Ok(&func.body)
     }
     #[instrument(skip_all)]
-    fn call(&mut self, func: &Func, args: &[Expr]) -> Result<Value> {
+    fn call(&mut self, func: &Func, args: &[AST<Expr>]) -> Result<Value> {
         let bound_block = self.bind_func(func, args)?;
         for stmt in bound_block.statements.iter() {
             if let Some(value) = self.run_statement(stmt)? {
                 return Ok(value);
             }
         }
-        Err(InterpreterError::NoReturn)
+        Err(InterpreterError::NoReturn {
+            func_def_span: func.body.span.into_range(),
+        })
     }
 
     #[instrument(skip_all)]
-    fn resolve_var(&self, name: &str) -> Result<&Value> {
+    fn resolve_var(&self, name: &str, span: SimpleSpan) -> Result<&Value> {
         self.stack
             .resolve(name)
             .ok_or_else(|| InterpreterError::UnresolvedVar {
                 name: name.to_string(),
+                span: span.into_range(),
             })
     }
 }
@@ -211,16 +234,8 @@ mod tests {
         }
         let program = program.unwrap();
         let mut interp = Interpreter::default();
-        interp.interpret(&program);
+        interp.interpret(&program).unwrap();
         interp
-    }
-
-    #[test_log::test]
-    fn test_eval_simple() {
-        let program = Program(vec![Node::Statement(parser::ast::Statement::Expr(
-            parser::ast::Expr::I32(1),
-        ))]);
-        Interpreter::default().interpret(&program);
     }
 
     #[test_log::test]

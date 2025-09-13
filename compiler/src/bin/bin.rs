@@ -3,7 +3,7 @@ use std::{io::Read, process::exit};
 use ariadne::sources;
 use clap::Parser;
 use clio::Input;
-use compiler::interpret::Interpreter;
+use compiler::{interpret::Interpreter, report::report};
 use parser::parse;
 use tracing::Level;
 
@@ -53,7 +53,7 @@ fn main() {
 
     let mut interpreter = Interpreter::default();
     if let Err(error) = interpreter.interpret(&program) {
-        eprintln!("{}", error);
+        report(file_name, &src, error);
         exit(1);
     }
 }
