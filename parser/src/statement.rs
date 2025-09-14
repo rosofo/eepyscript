@@ -5,7 +5,7 @@ use crate::{
     ast::{AST, Assignment, Statement},
     control_flow::{if_statement, while_loop},
     expr::expr,
-    function::fn_definition,
+    function::{fn_definition, sleepy_fn_definition},
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
     util::AstParserExt,
@@ -17,7 +17,10 @@ pub fn statement() -> Statement {
     recursive(|rec| {
         choice((
             fn_definition(rec.clone()),
+            sleepy_fn_definition(rec.clone()),
             ret(),
+            sleep(),
+            alarm(),
             let_assignment().map(Statement::LetAssignment).ast(),
             assignment().map(Statement::Assignment).ast(),
             if_statement(rec.clone()).map(Statement::If).ast(),
@@ -63,6 +66,25 @@ pub fn ret() -> Statement {
         .ast()
         .labelled("return statement")
         .as_context()
+}
+
+#[parser]
+pub fn sleep() -> Statement {
+    use TokenType::*;
+    just(SleepKeyword)
+        .ignore_then(expr().or_not())
+        .then_ignore(just(Semicolon))
+        .map(Statement::Sleep)
+        .ast()
+}
+#[parser]
+pub fn alarm() -> Statement {
+    use TokenType::*;
+    just(AlarmKeyword)
+        .ignore_then(expr().or_not())
+        .then_ignore(just(Semicolon))
+        .map(Statement::Sleep)
+        .ast()
 }
 
 #[cfg(test)]

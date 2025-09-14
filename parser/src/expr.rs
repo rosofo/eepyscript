@@ -1,5 +1,6 @@
 use chumsky::{
     IterParser, Parser,
+    input::MapExtra,
     pratt::{infix, left},
     prelude::{choice, just, recursive},
     select,
@@ -7,8 +8,8 @@ use chumsky::{
 use parser_macros::parser;
 
 use crate::{
-    ast::{AST, Expr},
-    grammar::{EepyInput, EepyParser},
+    ast::{AST, BinaryOp, Expr, Op},
+    grammar::{EepyExtra, EepyInput, EepyParser},
     lexer::TokenType,
     util::{AstParserExt, wrap},
 };
@@ -70,40 +71,57 @@ pub fn expr() -> Expr {
                 .as_context())
             .pratt((
                 // prefix(3, just(Minus), |_, x, _| -x),
-                infix(left(3), just(NotEqualComparison), |x, _, y, e| {
-                    (Expr::Ne(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(3), just(LessThan), |x, _, y, e| {
-                    (Expr::Lt(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(3), just(LessEqualComparison), |x, _, y, e| {
-                    (Expr::Le(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(3), just(GreaterThan), |x, _, y, e| {
-                    (Expr::Gt(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(3), just(GreaterEqualComparison), |x, _, y, e| {
-                    (Expr::Ge(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(3), just(DoubleEqualComparison), |x, _, y, e| {
-                    (Expr::Eq(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(2), just(Multiply), |x, _, y, e| {
-                    AST::from((Expr::Mul(Box::new(x), Box::new(y)), e.span()))
-                }),
-                infix(left(2), just(Divide), |x, _, y, e| {
-                    (Expr::Div(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(1), just(Plus), |x, _, y, e| {
-                    (Expr::Add(Box::new(x), Box::new(y)), e.span()).into()
-                }),
-                infix(left(1), just(Minus), |x, _, y, e| {
-                    (Expr::Sub(Box::new(x), Box::new(y)), e.span()).into()
-                }),
+                infix(left(3), just(NotEqualComparison).to(Op::Ne).ast(), infix_op),
+                infix(
+                    left(3),
+                    just(DoubleEqualComparison).to(Op::Eq).ast(),
+                    infix_op,
+                ),
+                infix(left(3), just(GreaterThan).to(Op::Gt).ast(), infix_op),
+                infix(
+                    left(3),
+                    just(GreaterEqualComparison).to(Op::Ge).ast(),
+                    infix_op,
+                ),
+                infix(left(3), just(LessThan).to(Op::Lt).ast(), infix_op),
+                infix(
+                    left(3),
+                    just(LessEqualComparison).to(Op::Le).ast(),
+                    infix_op,
+                ),
+                infix(left(2), just(Multiply).to(Op::Mul).ast(), infix_op),
+                infix(left(2), just(Divide).to(Op::Div).ast(), infix_op),
+                infix(left(1), just(Plus).to(Op::Add).ast(), infix_op),
+                infix(left(1), just(Minus).to(Op::Sub).ast(), infix_op),
             ))
             .labelled("expression")
             .as_context()
     })
+}
+
+fn infix_op<'src, I: EepyInput<'src>>(
+    lhs: AST<Expr>,
+    op: AST<Op>,
+    rhs: AST<Expr>,
+    extra: &mut MapExtra<'src, '_, I, EepyExtra<'src>>,
+) -> AST<Expr> {
+    let span = extra.span();
+
+    (
+        Expr::BinaryOp(
+            (
+                BinaryOp {
+                    op,
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                },
+                span,
+            )
+                .into(),
+        ),
+        span,
+    )
+        .into()
 }
 
 #[cfg(test)]

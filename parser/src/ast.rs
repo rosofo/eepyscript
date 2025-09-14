@@ -49,21 +49,53 @@ pub enum Expr {
     I32(i32),
     Ident(String),
     Bool(bool),
-    Add(Box<AST<Expr>>, Box<AST<Expr>>),
-    Sub(Box<AST<Expr>>, Box<AST<Expr>>),
-    Mul(Box<AST<Expr>>, Box<AST<Expr>>),
-    Div(Box<AST<Expr>>, Box<AST<Expr>>),
+    BinaryOp(AST<BinaryOp>),
     Call(Box<AST<Expr>>, Vec<AST<Expr>>),
-    Lt(Box<AST<Expr>>, Box<AST<Expr>>),
-    Le(Box<AST<Expr>>, Box<AST<Expr>>),
-    Ne(Box<AST<Expr>>, Box<AST<Expr>>),
-    Eq(Box<AST<Expr>>, Box<AST<Expr>>),
-    Gt(Box<AST<Expr>>, Box<AST<Expr>>),
-    Ge(Box<AST<Expr>>, Box<AST<Expr>>),
     Func(AST<Func>),
+    SleepyFunc(AST<SleepyFunc>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BinaryOp {
+    pub op: AST<Op>,
+    pub lhs: Box<AST<Expr>>,
+    pub rhs: Box<AST<Expr>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Op {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Lt,
+    Le,
+    Ne,
+    Eq,
+    Gt,
+    Ge,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Func {
+    pub params: AST<Vec<Param>>,
+    pub body: AST<Body>,
 }
 #[derive(Debug, Clone, PartialEq)]
-pub struct Func(pub AST<Vec<Param>>, pub AST<Body>);
+pub struct SleepyFunc {
+    pub params: AST<Vec<Param>>,
+    pub dependencies: AST<Vec<AST<Dependency>>>,
+    pub body: AST<Body>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Dependency {
+    Wakeup(AST<Wakeup>),
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wakeup {
+    pub alarm: AST<Expr>,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
@@ -73,6 +105,8 @@ pub enum Statement {
     Expr(AST<Expr>),
     If(AST<If>),
     While(AST<While>),
+    Sleep(Option<AST<Expr>>),
+    Alarm(Option<AST<Expr>>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

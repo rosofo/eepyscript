@@ -78,6 +78,16 @@ pub enum TokenType<'a> {
     IfKeyword,
     #[token("else")]
     ElseKeyword,
+    #[token("sleepy")]
+    SleepyKeyword,
+    #[token("sleep")]
+    SleepKeyword,
+    #[token("alarm")]
+    AlarmKeyword,
+    #[token("wake")]
+    WakeKeyword,
+    #[token("on")]
+    OnKeyword,
     #[token("fn")]
     FnKeyword,
     #[token("return")]

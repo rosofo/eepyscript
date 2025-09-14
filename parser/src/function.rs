@@ -1,4 +1,7 @@
-use crate::ast::AST;
+use crate::{
+    ast::{AST, Dependency, SleepyFunc, Wakeup},
+    expr::expr,
+};
 use chumsky::prelude::*;
 use parser_macros::parser;
 
@@ -53,13 +56,88 @@ pub fn fn_definition(statement: impl EepyParser<'src, I, AST<Statement>>) -> Sta
         .then(body(statement))
         .map_with(|((name, params), body), e| Assignment {
             name,
-            expr: (Expr::Func((Func(params, body), e.span()).into()), e.span()).into(),
+            expr: (
+                Expr::Func((Func { body, params }, e.span()).into()),
+                e.span(),
+            )
+                .into(),
         })
         .ast()
         .map(Statement::LetAssignment)
         .ast()
         .labelled("FnDef")
         .as_context()
+}
+#[parser]
+pub fn sleepy_fn_definition(statement: impl EepyParser<'src, I, AST<Statement>>) -> Statement {
+    use TokenType::*;
+    let ident = just(SleepyKeyword)
+        .ignore_then(just(FnKeyword))
+        .ignore_then(select! {Identifier(ident) => ident.to_string()})
+        .ast();
+    ident
+        .then(params())
+        .then(dependencies())
+        .then(body(statement))
+        .map_with(|(((name, params), dependencies), body), e| Assignment {
+            name,
+            expr: (
+                Expr::SleepyFunc(
+                    (
+                        SleepyFunc {
+                            body,
+                            params,
+                            dependencies,
+                        },
+                        e.span(),
+                    )
+                        .into(),
+                ),
+                e.span(),
+            )
+                .into(),
+        })
+        .ast()
+        .map(Statement::LetAssignment)
+        .ast()
+        .labelled("SleepyFnDef")
+        .as_context()
+}
+
+#[parser]
+pub fn sleepy_fn_expr(statement: impl EepyParser<'src, I, AST<Statement>>) -> Expr {
+    use TokenType::*;
+
+    let kws = just(SleepyKeyword).ignore_then(just(FnKeyword));
+    kws.ignore_then(params())
+        .then(dependencies())
+        .then(body(statement))
+        .map(|((params, dependencies), body)| SleepyFunc {
+            body,
+            dependencies,
+            params,
+        })
+        .ast()
+        .map(Expr::SleepyFunc)
+        .ast()
+}
+
+#[parser]
+pub fn dependencies() -> Vec<AST<Dependency>> {
+    use TokenType::*;
+    let kws = just(WakeKeyword).ignore_then(just(OnKeyword));
+    let deps = wakeup()
+        .map(Dependency::Wakeup)
+        .ast()
+        .separated_by(just(Comma))
+        .collect::<Vec<_>>()
+        .ast();
+    kws.ignore_then(deps)
+}
+
+#[parser]
+pub fn wakeup() -> Wakeup {
+    expr().map(|expr| Wakeup { alarm: expr }).ast()
 }
 
 #[parser]
@@ -69,7 +147,7 @@ pub fn fn_expr(statement: impl EepyParser<'src, I, AST<Statement>>) -> Expr {
     just(FnKeyword)
         .ignore_then(params())
         .then(body(statement))
-        .map(|(params, body)| Func(params, body))
+        .map(|(params, body)| Func { params, body })
         .ast()
         .map(Expr::Func)
         .ast()

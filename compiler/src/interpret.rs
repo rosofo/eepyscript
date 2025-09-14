@@ -2,8 +2,10 @@ use std::ops::{Deref, Range};
 
 use crate::{builtins::BuiltinError, prelude::*};
 
-use chumsky::span::SimpleSpan;
-use parser::ast::{self, AST, Assignment, Body, Expr, If, Node, Program, Statement, While};
+use chumsky::{prelude::todo, span::SimpleSpan};
+use parser::ast::{
+    self, AST, Assignment, BinaryOp, Body, Expr, If, Node, Op, Program, Statement, While,
+};
 use thiserror::Error;
 use tracing::{info, instrument};
 use variantly::Variantly;
@@ -111,6 +113,7 @@ impl Interpreter {
                 result => result,
             },
             parser::ast::Statement::If(if_statement) => self.control_flow_if(if_statement),
+            _ => todo!(),
         }
     }
     #[instrument(skip_all)]
@@ -176,7 +179,7 @@ impl Interpreter {
                 }
             }
             Expr::Func(func) => {
-                let ast::Func(params, body) = &**func;
+                let ast::Func { params, body } = &**func;
                 let value = Value::Func(Func {
                     params: params.iter().map(|par| par.name.clone()).collect(),
                     body: body.clone(),
@@ -184,36 +187,42 @@ impl Interpreter {
                 });
                 Ok(value)
             }
-            Expr::Add(a, b) => Ok(Value::I32(
-                get_i32(self.eval_expr(a)?, a.span)? + get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Sub(a, b) => Ok(Value::I32(
-                get_i32(self.eval_expr(a)?, a.span)? - get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Mul(a, b) => Ok(Value::I32(
-                get_i32(self.eval_expr(a)?, a.span)? * get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Div(a, b) => Ok(Value::I32(
-                get_i32(self.eval_expr(a)?, a.span)? / get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Ne(a, b) => Ok(Value::Bool(
-                get_i32(self.eval_expr(a)?, a.span)? != get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Lt(a, b) => Ok(Value::Bool(
-                get_i32(self.eval_expr(a)?, a.span)? < get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Le(a, b) => Ok(Value::Bool(
-                get_i32(self.eval_expr(a)?, a.span)? <= get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Eq(a, b) => Ok(Value::Bool(
-                get_i32(self.eval_expr(a)?, a.span)? == get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Ge(a, b) => Ok(Value::Bool(
-                get_i32(self.eval_expr(a)?, a.span)? >= get_i32(self.eval_expr(b)?, b.span)?,
-            )),
-            Expr::Gt(a, b) => Ok(Value::Bool(
-                get_i32(self.eval_expr(a)?, a.span)? > get_i32(self.eval_expr(b)?, b.span)?,
-            )),
+            Expr::BinaryOp(binop) => self.binary_op(binop),
+            _ => todo!(),
+        }
+    }
+
+    #[instrument(skip_all)]
+    fn binary_op(&mut self, binop: &AST<BinaryOp>) -> Result<Value> {
+        let lhs = self.eval_expr(&*binop.lhs)?;
+        let rhs = self.eval_expr(&*binop.rhs)?;
+
+        match (lhs, rhs) {
+            (Value::I32(lhs), Value::I32(rhs)) => match &*binop.op {
+                Op::Add | Op::Sub | Op::Mul | Op::Div => {
+                    match &*binop.op {
+                        Op::Add => Ok(lhs + rhs),
+                        Op::Sub => Ok(lhs - rhs),
+                        Op::Mul => Ok(lhs * rhs),
+                        Op::Div => Ok(lhs / rhs),
+                        _ => unreachable!(),
+                    }
+                }
+                .map(Value::I32),
+                Op::Ne | Op::Eq | Op::Gt | Op::Lt | Op::Ge | Op::Le => {
+                    match &*binop.op {
+                        Op::Ne => Ok(lhs != rhs),
+                        Op::Eq => Ok(lhs == rhs),
+                        Op::Gt => Ok(lhs > rhs),
+                        Op::Lt => Ok(lhs < rhs),
+                        Op::Ge => Ok(lhs >= rhs),
+                        Op::Le => Ok(lhs <= rhs),
+                        _ => unreachable!(),
+                    }
+                }
+                .map(Value::Bool),
+            },
+            _ => todo!(),
         }
     }
 
