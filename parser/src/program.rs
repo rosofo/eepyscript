@@ -1,9 +1,8 @@
 use crate::{grammar::*, util::AstParserExt};
 use chumsky::{IterParser, Parser, prelude::just};
-use parser_macros::parser;
 
 use crate::{
-    ast::{AST, Node, Program},
+    ast::{Node, Program},
     expr::expr,
     lexer::TokenType,
     statement::statement,
@@ -16,7 +15,7 @@ where
     statement()
         .or(expr()
             .then_ignore(just(TokenType::Semicolon))
-            .map(|expr| crate::ast::Statement::Expr(expr))
+            .map(crate::ast::Statement::Expr)
             .ast())
         .map(Node::Statement)
         .ast()

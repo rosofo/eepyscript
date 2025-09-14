@@ -52,7 +52,7 @@ pub fn fn_definition(statement: impl EepyParser<'src, I, AST<Statement>>) -> Sta
         .then(params())
         .then(body(statement))
         .map_with(|((name, params), body), e| Assignment {
-            name: name,
+            name,
             expr: (Expr::Func((Func(params, body), e.span()).into()), e.span()).into(),
         })
         .ast()

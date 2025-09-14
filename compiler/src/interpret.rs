@@ -3,7 +3,7 @@ use std::ops::{Deref, Range};
 use crate::{builtins::BuiltinError, prelude::*};
 
 use chumsky::span::SimpleSpan;
-use parser::ast::{self, AST, Assignment, Body, Else, Expr, If, Node, Program, Statement, While};
+use parser::ast::{self, AST, Assignment, Body, Expr, If, Node, Program, Statement, While};
 use thiserror::Error;
 use tracing::{info, instrument};
 use variantly::Variantly;
@@ -102,10 +102,10 @@ impl Interpreter {
             }
             parser::ast::Statement::Return(ret_expr) => {
                 let val = self.eval_expr(ret_expr)?;
-                return Ok(Some(val));
+                Ok(Some(val))
             }
             parser::ast::Statement::While(while_loop) => self.while_loop(while_loop),
-            parser::ast::Statement::Expr(expr) => match self.eval_expr(expr).map(|v| Some(v)) {
+            parser::ast::Statement::Expr(expr) => match self.eval_expr(expr).map(Some) {
                 Err(InterpreterError::BuiltinNoReturn { .. })
                 | Err(InterpreterError::NoReturn { .. }) => Ok(None),
                 result => result,
@@ -124,7 +124,7 @@ impl Interpreter {
     fn assign(&mut self, assignment: &Assignment) -> Result<()> {
         let Assignment { name, expr } = assignment;
         let val = self.eval_expr(expr)?;
-        if !self.stack.reassign(&*name, val) {
+        if !self.stack.reassign(name, val) {
             return Err(InterpreterError::UndeclaredAssignment {
                 span: name.span.into_range(),
             });
@@ -175,7 +175,7 @@ impl Interpreter {
                     self.call(func, args)
                 }
             }
-            &Expr::Func(ref func) => {
+            Expr::Func(func) => {
                 let ast::Func(params, body) = &**func;
                 let value = Value::Func(Func {
                     params: params.iter().map(|par| par.name.clone()).collect(),
@@ -294,8 +294,8 @@ impl Interpreter {
                 };
                 span = next.span;
                 if let Some(elseif) = next.else_if_ref() {
-                    predicate = &elseif.0;
-                    body = &elseif.1;
+                    predicate = elseif.0;
+                    body = elseif.1;
                     tail = elseif.2.as_ref().map(|tail| tail.as_ref());
                 } else {
                     let body = next.else_variant_ref().unwrap();

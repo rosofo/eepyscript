@@ -1,13 +1,13 @@
 use crate::{
     ast::{AST, Else, If, While},
-    expr::{self, expr},
+    expr::expr,
     function::body,
 };
 use chumsky::prelude::*;
 use parser_macros::parser;
 
 use crate::{
-    ast::{Assignment, Body, Expr, Func, Param, Statement},
+    ast::Statement,
     grammar::{EepyInput, EepyParser},
     lexer::TokenType,
     util::AstParserExt,
@@ -28,7 +28,7 @@ pub fn if_statement(statement: impl EepyParser<'src, I, AST<Statement>>) -> If {
         .ast();
     let last = just(ElseKeyword)
         .ignore_then(body(statement))
-        .map(|body| Else::Else(body))
+        .map(Else::Else)
         .ast();
 
     let result = first

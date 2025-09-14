@@ -1,7 +1,7 @@
 use crate::interpret::{InterpreterError, TypeError};
 use ariadne::*;
 
-pub fn report(file_name: String, src: &str, mut error: InterpreterError) {
+pub fn report(file_name: String, src: &str, error: InterpreterError) {
     let msg = error.to_string();
 
     let report = match error {

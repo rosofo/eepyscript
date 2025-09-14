@@ -43,7 +43,7 @@ pub fn call(expr: impl EepyParser<'src, I, AST<Expr>>) -> Expr {
     }
     .map(|ident| Expr::Ident(ident.to_string()))
     .ast()
-    .map(|expr| Box::new(expr));
+    .map(Box::new);
 
     let params = expr
         .separated_by(just(Comma))

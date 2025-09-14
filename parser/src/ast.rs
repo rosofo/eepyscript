@@ -1,6 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
-use chumsky::{container::Container, span::SimpleSpan};
+use chumsky::span::SimpleSpan;
 use variantly::Variantly;
 
 #[derive(Debug, Clone)]
@@ -20,7 +20,7 @@ impl<T> From<(T, SimpleSpan)> for AST<T> {
 
 impl<T: PartialEq> PartialEq for AST<T> {
     fn eq(&self, other: &Self) -> bool {
-        &self.node == &other.node
+        self.node == other.node
     }
 }
 
