@@ -1,5 +1,5 @@
 use crate::{
-    ast::{AST, Else, If},
+    ast::{AST, Else, If, While},
     expr::{self, expr},
     function::body,
 };
@@ -54,4 +54,15 @@ fn transform_if_else(
         }
     }
     first
+}
+
+#[parser]
+pub fn while_loop(statement: impl EepyParser<'src, I, AST<Statement>>) -> While {
+    use TokenType::*;
+
+    just(WhileKeyword)
+        .ignore_then(expr())
+        .then(body(statement))
+        .map(|(predicate, body)| While { predicate, body })
+        .ast()
 }

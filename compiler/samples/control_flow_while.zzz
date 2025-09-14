@@ -1,0 +1,21 @@
+fn fib(n) {
+    let a = 0;
+    let b = 1;
+
+    if n < 2 {
+        return n;
+    }
+    
+    let i = 1;
+    while i < n {
+        let next = a + b;
+        a = b;
+        b = next;
+        
+        i = i + 1;
+    }
+    
+    return b;
+}
+
+print(fib(6));

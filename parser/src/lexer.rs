@@ -72,6 +72,8 @@ pub enum TokenType<'a> {
     LessEqualComparison,
 
     // Key words
+    #[token("while")]
+    WhileKeyword,
     #[token("if")]
     IfKeyword,
     #[token("else")]

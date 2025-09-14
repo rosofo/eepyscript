@@ -72,10 +72,17 @@ pub enum Statement {
     Return(AST<Expr>),
     Expr(AST<Expr>),
     If(AST<If>),
+    While(AST<While>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct If(pub AST<Expr>, pub AST<Body>, pub Option<AST<Else>>);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct While {
+    pub predicate: AST<Expr>,
+    pub body: AST<Body>,
+}
 
 #[derive(Debug, Clone, PartialEq, Variantly)]
 pub enum Else {

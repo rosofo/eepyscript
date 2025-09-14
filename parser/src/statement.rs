@@ -3,7 +3,7 @@ use parser_macros::parser;
 
 use crate::{
     ast::{AST, Assignment, Statement},
-    control_flow::if_statement,
+    control_flow::{if_statement, while_loop},
     expr::expr,
     function::fn_definition,
     grammar::{EepyInput, EepyParser},
@@ -20,7 +20,8 @@ pub fn statement() -> Statement {
             ret(),
             let_assignment().map(Statement::LetAssignment).ast(),
             assignment().map(Statement::Assignment).ast(),
-            if_statement(rec).map(Statement::If).ast(),
+            if_statement(rec.clone()).map(Statement::If).ast(),
+            while_loop(rec).map(Statement::While).ast(),
             expr()
                 .then_ignore(just(Semicolon))
                 .map(Statement::Expr)

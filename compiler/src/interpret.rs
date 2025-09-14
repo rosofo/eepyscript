@@ -3,7 +3,7 @@ use std::ops::{Deref, Range};
 use crate::{builtins::BuiltinError, prelude::*};
 
 use chumsky::span::SimpleSpan;
-use parser::ast::{self, AST, Assignment, Body, Else, Expr, If, Node, Program, Statement};
+use parser::ast::{self, AST, Assignment, Body, Else, Expr, If, Node, Program, Statement, While};
 use thiserror::Error;
 use tracing::{info, instrument};
 use variantly::Variantly;
@@ -102,9 +102,9 @@ impl Interpreter {
             }
             parser::ast::Statement::Return(ret_expr) => {
                 let val = self.eval_expr(ret_expr)?;
-                self.stack.pop_frame();
                 return Ok(Some(val));
             }
+            parser::ast::Statement::While(while_loop) => self.while_loop(while_loop),
             parser::ast::Statement::Expr(expr) => match self.eval_expr(expr).map(|v| Some(v)) {
                 Err(InterpreterError::BuiltinNoReturn { .. })
                 | Err(InterpreterError::NoReturn { .. }) => Ok(None),
@@ -223,6 +223,7 @@ impl Interpreter {
             let starts = args.iter().map(|arg| arg.span.start);
             let ends = args.iter().map(|arg| arg.span.end);
 
+            self.stack.pop_frame();
             return Err(InterpreterError::WrongArgCount {
                 expected: func.params.len(),
                 received: args.len(),
@@ -230,7 +231,6 @@ impl Interpreter {
                 call_span: starts.min().unwrap_or_default()..ends.max().unwrap_or_default(),
             });
         }
-        self.stack.push_frame();
         for (param, arg) in func.params.iter().zip(args.iter()) {
             self.declare(&Assignment {
                 name: param.clone(),
@@ -242,12 +242,15 @@ impl Interpreter {
     }
     #[instrument(skip_all)]
     fn call(&mut self, func: &Func, args: &[AST<Expr>]) -> Result<Value> {
+        self.stack.push_frame();
         let bound_block = self.bind_func(func, args)?;
         for stmt in bound_block.statements.iter() {
             if let Some(value) = self.run_statement(stmt)? {
+                self.stack.pop_frame();
                 return Ok(value);
             }
         }
+        self.stack.pop_frame();
         Err(InterpreterError::NoReturn {
             func_def_span: func.body.span.into_range(),
         })
@@ -305,6 +308,27 @@ impl Interpreter {
                     break;
                 }
             }
+        }
+        Ok(None)
+    }
+
+    #[instrument(skip_all)]
+    fn while_loop(&mut self, while_loop: &AST<While>) -> Result<Option<Value>> {
+        while {
+            let pred = self.eval_expr(&while_loop.predicate)?;
+            pred.bool().ok_or(TypeError::NonBoolPredicate {
+                span: while_loop.span.into_range(),
+            })?
+        } {
+            self.stack.push_frame();
+            for stmt in while_loop.body.statements.iter() {
+                let result = self.run_statement(stmt)?;
+                if result.is_some() {
+                    self.stack.pop_frame();
+                    return Ok(result);
+                }
+            }
+            self.stack.pop_frame();
         }
         Ok(None)
     }
