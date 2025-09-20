@@ -1,6 +1,14 @@
-use std::ops::{Deref, Range};
+use std::{
+    collections::HashMap,
+    ops::{Deref, Range},
+};
 
-use crate::{builtins::BuiltinError, prelude::*};
+use crate::{
+    builtins::BuiltinError,
+    memory::SleepyFunc,
+    prelude::*,
+    sleepy::{Sleepy, SleepyError},
+};
 
 use chumsky::{prelude::todo, span::SimpleSpan};
 use parser::ast::{
@@ -48,6 +56,8 @@ pub enum InterpreterError {
     },
     #[error("Assignment to undeclared variable")]
     UndeclaredAssignment { span: Range<usize> },
+    #[error(transparent)]
+    Sleepy(#[from] SleepyError),
 }
 
 #[derive(Error, Debug)]
@@ -67,14 +77,18 @@ pub type Result<T> = std::result::Result<T, InterpreterError>;
 
 #[derive(Debug)]
 pub struct Interpreter {
-    stack: Stack,
+    pub stack: Stack,
+    pub tasks: Vec<Sleepy>,
 }
 impl Default for Interpreter {
     fn default() -> Self {
         let mut stack = Stack::default();
         stack.push_frame();
 
-        Self { stack }
+        Self {
+            stack,
+            tasks: Vec::new(),
+        }
     }
 }
 
@@ -91,7 +105,19 @@ impl Interpreter {
         Ok(())
     }
     #[instrument(skip_all)]
-    fn run_statement(&mut self, stmt: &Statement) -> Result<Option<Value>> {
+    fn step_tasks(&mut self) -> Result<()> {
+        let mut tasks = vec![];
+        std::mem::swap(&mut tasks, &mut self.tasks);
+
+        for task in tasks.iter_mut() {
+            task.wake(self)?;
+        }
+        std::mem::swap(&mut tasks, &mut self.tasks);
+        Ok(())
+    }
+    #[instrument(skip_all)]
+    pub fn run_statement(&mut self, stmt: &Statement) -> Result<Option<Value>> {
+        self.step_tasks()?;
         info!(?stmt, "running statement");
         match stmt {
             parser::ast::Statement::Assignment(assignment) => {
@@ -135,7 +161,7 @@ impl Interpreter {
         Ok(())
     }
     #[instrument(skip_all)]
-    fn eval_expr(&mut self, expr: &AST<Expr>) -> Result<Value> {
+    pub fn eval_expr(&mut self, expr: &AST<Expr>) -> Result<Value> {
         let expr_span = expr.span.into_range();
         let get_i32 = |val: Value, span: SimpleSpan| {
             val.i32().ok_or(TypeError::Operator {
@@ -170,12 +196,20 @@ impl Interpreter {
                     })
                 } else {
                     let func = self.eval_expr(name)?;
-                    let Value::Func(ref func) = func else {
-                        return Err(InterpreterError::TypeError(TypeError::CalledNonFunc {
-                            span: name_span.into_range(),
-                        }));
-                    };
-                    self.call(func, args)
+                    match func {
+                        Value::Func(ref func) => self.call(func, args),
+                        Value::SleepyFunc(ref func) => {
+                            self.create_sleepy(func, args)?;
+                            Err(InterpreterError::NoReturn {
+                                func_def_span: func.inner.span.into_range(),
+                            })
+                        }
+                        _ => {
+                            return Err(InterpreterError::TypeError(TypeError::CalledNonFunc {
+                                span: name_span.into_range(),
+                            }));
+                        }
+                    }
                 }
             }
             Expr::Func(func) => {
@@ -184,6 +218,12 @@ impl Interpreter {
                     params: params.iter().map(|par| par.name.clone()).collect(),
                     body: body.clone(),
                     span: func.span,
+                });
+                Ok(value)
+            }
+            Expr::SleepyFunc(sleepy) => {
+                let value = Value::SleepyFunc(SleepyFunc {
+                    inner: sleepy.clone(),
                 });
                 Ok(value)
             }
@@ -263,6 +303,25 @@ impl Interpreter {
         Err(InterpreterError::NoReturn {
             func_def_span: func.body.span.into_range(),
         })
+    }
+
+    #[instrument(skip_all)]
+    fn create_sleepy(&mut self, func: &SleepyFunc, args: &[AST<Expr>]) -> Result<()> {
+        let frame = args
+            .iter()
+            .map(|arg| self.eval_expr(arg))
+            .process_results(|iter| {
+                func.inner
+                    .params
+                    .iter()
+                    .map(|p| p.name.node.clone())
+                    .zip(iter)
+                    .collect::<HashMap<_, _>>()
+            })?;
+        let sleepy = Sleepy::new(func.inner.body.clone(), frame);
+        self.tasks.push(sleepy);
+
+        Ok(())
     }
 
     #[instrument(skip_all)]

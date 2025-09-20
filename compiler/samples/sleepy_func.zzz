@@ -1,3 +1,11 @@
-sleepy fn foo(time) wake on clock(1), bar() {
+sleepy fn foo(x) wake on clock(1), bar() {
+    print(x);
     sleep;
+    print(x + 4);
 }
+
+foo(1);
+
+1;
+1;
+1;

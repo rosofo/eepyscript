@@ -5,11 +5,14 @@ use itertools::Itertools;
 use parser::ast::{self, AST};
 use variantly::Variantly;
 
+use crate::sleepy::Sleepy;
+
 #[derive(Debug, PartialEq, Variantly, Clone, derive_more::Display)]
 pub enum Value {
     I32(i32),
     Bool(bool),
     Func(Func),
+    SleepyFunc(SleepyFunc),
 }
 
 #[derive(Debug, PartialEq, Clone, derive_more::Display)]
@@ -18,6 +21,11 @@ pub struct Func {
     pub params: Vec<AST<String>>,
     pub body: AST<ast::Body>,
     pub span: SimpleSpan,
+}
+#[derive(Debug, PartialEq, Clone, derive_more::Display)]
+#[display("sleepy fn({})", self.inner.params.iter().map(|p| &*p.name).join(", "))]
+pub struct SleepyFunc {
+    pub inner: AST<ast::SleepyFunc>,
 }
 
 #[derive(Debug, Default)]
@@ -40,6 +48,10 @@ impl Stack {
     }
     pub fn push_val(&mut self, name: String, val: Value) -> usize {
         self.values.push((name, val));
+        self.values.len() - 1
+    }
+    pub fn extend(&mut self, iter: impl IntoIterator<Item = (String, Value)>) -> usize {
+        self.values.extend(iter.into_iter());
         self.values.len() - 1
     }
 

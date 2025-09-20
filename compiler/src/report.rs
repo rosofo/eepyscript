@@ -64,6 +64,12 @@ pub fn report(file_name: String, src: &str, error: InterpreterError) {
             Report::build(ReportKind::Error, (file_name.clone(), span.clone()))
                 .with_label(Label::new((file_name.clone(), span)).with_message(msg))
         }
+        InterpreterError::Sleepy(sleepy) => match sleepy {
+            crate::sleepy::SleepyError::PopEmpty(span) => {
+                Report::build(ReportKind::Error, (file_name.clone(), span.clone()))
+                    .with_label(Label::new((file_name.clone(), span)).with_message(msg))
+            }
+        },
     };
 
     report.finish().eprint(sources([(file_name, src)])).unwrap();
